@@ -1,13 +1,34 @@
+"""
+Database connection and session management.
+Provides SQLAlchemy engine and session factory.
+"""
 from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker, declarative_base
+from sqlalchemy.ext.declarative import declarative_base
+from sqlalchemy.orm import sessionmaker
 
-# TODO: change <your_password> to the password you set for the 'postgres' user
-DATABASE_URL = "postgresql+psycopg2://postgres:admin@localhost:5432/travellanka_db"
+from config import settings
 
-engine = create_engine(DATABASE_URL, echo=True)
+# Create SQLAlchemy engine
+engine = create_engine(
+    settings.DATABASE_URL,
+    pool_pre_ping=True,  # Verify connections before using
+    echo=settings.APP_DEBUG,  # Log SQL queries in debug mode
+)
 
-# Each request to the DB will use this session factory
+# Create session factory
 SessionLocal = sessionmaker(autocommit=False, autoflush=False, bind=engine)
 
-# Base class for all ORM models
+# Base class for all models
 Base = declarative_base()
+
+
+def get_db():
+    """
+    Dependency function to get database session.
+    Yields a session and ensures it's closed after use.
+    """
+    db = SessionLocal()
+    try:
+        yield db
+    finally:
+        db.close()
