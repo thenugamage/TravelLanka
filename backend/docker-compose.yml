@@ -23,6 +23,8 @@ services:
       - db
     volumes:
       - ./app:/app/app
+      - ./alembic:/app/alembic
+      - ./alembic.ini:/app/alembic.ini
 
 volumes:
   travellanka_pgdata:

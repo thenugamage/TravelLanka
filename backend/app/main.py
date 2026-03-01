@@ -3,21 +3,18 @@ from fastapi.middleware.cors import CORSMiddleware
 
 from app.core.db import Base, engine, SessionLocal
 from app.routers.destinations import router as destinations_router
+from app.routers.itinerary import router as itinerary_router
+from app.routers.transport_edges import router as transport_edges_router
 
-# IMPORTANT: import models so SQLAlchemy knows all tables
+# Import models for table registration
 from app.models.destination import Destination  # noqa: F401
 from app.models.transport_edge import TransportEdge  # noqa: F401
+from app.models.itinerary_plan import ItineraryPlan  # noqa: F401
+
 
 from app.seed.seed_data import seed_destinations, seed_transport
 
-from app.routers.itinerary import router as itinerary_router
-
-from app.core.db import Base, engine, SessionLocal   # ✅ FIXED
-import app.models  # important for table registration
-
-app = FastAPI(title="TravelLanka API", version="0.3.0")
-
-app.include_router(itinerary_router)
+app = FastAPI(title="TravelLanka API", version="0.4.0")
 
 app.add_middleware(
     CORSMiddleware,
@@ -27,12 +24,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+app.include_router(destinations_router)
+app.include_router(itinerary_router)
+app.include_router(transport_edges_router)
+
+
 @app.on_event("startup")
 def startup():
-    # Create tables
     Base.metadata.create_all(bind=engine)
 
-    # Seed data
     db = SessionLocal()
     try:
         seed_destinations(db)
@@ -40,8 +40,7 @@ def startup():
     finally:
         db.close()
 
-app.include_router(destinations_router)
 
 @app.get("/health")
 def health():
-    return {"status": "ok", "service": "travellanka-api"}
+    return {"status": "ok"}
