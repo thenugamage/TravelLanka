@@ -1,0 +1,51 @@
+Transport ID,Vehicle Type,Route Name,Start Point,End Point,Distance (km),Departure Time,Arrival Time,Fare (LKR),Passenger Capacity,Occupancy,Travel Date,Driver Name,Fuel Type,Average Speed (km/h),Maintenance Date,License Plate
+1,Train,Elvitigala Mawatha,Jaffna,Badulla,49,07:08,11:08,150,35,5,2024-03-20,Nimal Perera,Electric,49,2024-05-12,NP-4455
+2,Tuk-tuk,105,Matara,Jaffna,281,20:08,12:08,502,52,12,2023-01-21,Mohan Jayasundara,Electric,27,2024-09-29,CP-2468
+3,Bus,High Level Road,Peradeniya,Negombo,71,08:08,14:08,936,79,29,2023-10-03,Nimal Perera,Diesel,28,2023-01-13,SP-7890
+4,Bus,High Level Road,Batticaloa,Negombo,113,20:08,10:08,719,63,17,2023-08-11,Ranjith Wijesinghe,Diesel,95,2023-08-30,GL-0987
+5,Bus,Podi Menike,Matara,Kandy,73,22:08,13:08,855,3,3,2023-12-16,Mohan Jayasundara,Petrol,55,2024-03-09,KN-3456
+6,Bus,Elvitigala Mawatha,Colombo,Jaffna,226,15:08,12:08,335,194,55,2024-04-28,Mohan Jayasundara,Diesel,54,2023-01-11,NP-4455
+7,Tuk-tuk,138,Colombo,Batticaloa,139,05:08,13:08,807,142,51,2023-11-14,Saman Rathnayake,Petrol,99,2023-02-19,CP-2468
+8,Train,240,Negombo,Jaffna,275,23:08,10:08,407,81,10,2023-05-08,Mohan Jayasundara,Electric,64,2024-03-02,SP-1234
+9,Tuk-tuk,225,Galle,Jaffna,274,15:08,12:08,260,31,29,2023-03-09,Saman Rathnayake,Petrol,41,2024-08-08,CP-2468
+10,Train,200,Kandy,Badulla,172,16:08,10:08,144,191,132,2023-01-23,Dinesh Rathnayake,Petrol,38,2023-06-16,SP-7890
+11,Train,138,Jaffna,Colombo,294,13:08,10:08,495,180,93,2024-07-28,Mohan Jayasundara,Petrol,60,2024-09-05,SP-1234
+12,Bus,Udarata Menike,Batticaloa,Peradeniya,120,18:08,13:08,875,145,131,2024-08-09,Mohan Jayasundara,Petrol,84,2023-11-21,KN-3456
+13,Tuk-tuk,240,Colombo,Batticaloa,178,13:08,11:08,849,176,68,2024-09-18,Kumara Silva,Diesel,99,2023-04-16,SP-7890
+14,Tuk-tuk,225,Peradeniya,Batticaloa,50,11:08,13:08,164,77,24,2024-03-17,Kumara Silva,Electric,28,2023-08-17,WP-1122
+15,Train,High Level Road,Galle,Badulla,200,00:08,14:08,802,109,42,2023-12-28,Ranjith Wijesinghe,Electric,53,2023-02-01,WP-1122
+16,Tuk-tuk,240,Colombo,Badulla,81,09:08,11:08,273,182,64,2023-11-24,Saman Rathnayake,Petrol,40,2024-09-07,KN-3456
+17,Train,Podi Menike,Badulla,Matara,128,16:08,14:08,445,198,181,2024-08-19,Nimal Perera,Petrol,38,2023-07-31,WP-5678
+18,Tuk-tuk,Elvitigala Mawatha,Badulla,Badulla,265,08:08,12:08,740,51,1,2023-01-29,Saman Rathnayake,Petrol,50,2023-09-24,GL-0987
+19,Bus,240,Badulla,Matara,254,11:08,14:08,279,84,27,2024-01-12,Nimal Perera,Petrol,63,2024-04-02,NP-4455
+20,Train,High Level Road,Matara,Negombo,176,11:08,10:08,928,59,43,2023-04-24,Mohan Jayasundara,Diesel,64,2023-04-03,CP-2468
+21,Tuk-tuk,Udarata Menike,Kandy,Kandy,114,19:08,10:08,797,24,18,2024-02-09,Nimal Perera,Petrol,83,2024-01-21,SP-7890
+22,Tuk-tuk,225,Peradeniya,Kandy,183,13:08,14:08,293,4,1,2024-01-18,Saman Rathnayake,Electric,93,2023-06-22,CP-2468
+23,Tuk-tuk,105,Galle,Kandy,100,14:08,12:08,924,163,30,2023-04-02,Kumara Silva,Electric,78,2023-12-27,SP-1234
+24,Tuk-tuk,Udarata Menike,Batticaloa,Matara,86,23:08,10:08,337,15,12,2023-04-11,Mohan Jayasundara,Diesel,73,2024-09-24,CP-2468
+25,Bus,105,Kandy,Badulla,13,09:08,11:08,250,175,110,2023-12-13,Nimal Perera,Petrol,61,2023-03-03,CP-2468
+26,Train,High Level Road,Matara,Negombo,190,17:08,10:08,342,136,34,2024-03-06,Dinesh Rathnayake,Electric,45,2023-02-18,NP-4455
+27,Bus,Elvitigala Mawatha,Peradeniya,Galle,115,14:08,12:08,253,29,18,2024-08-15,Sunil Fernando,Petrol,22,2023-08-21,SP-7890
+28,Tuk-tuk,Podi Menike,Kandy,Colombo,272,16:08,14:08,828,60,35,2023-02-28,Sunil Fernando,Diesel,100,2024-02-14,WP-5678
+29,Tuk-tuk,200,Galle,Negombo,190,19:08,14:08,756,12,10,2024-05-08,Ranjith Wijesinghe,Diesel,94,2023-11-03,SP-7890
+30,Tuk-tuk,225,Peradeniya,Negombo,157,15:08,11:08,75,129,41,2023-09-28,Ranjith Wijesinghe,Diesel,73,2023-09-11,KN-3456
+31,Train,Elvitigala Mawatha,Peradeniya,Matara,29,21:08,11:08,830,124,86,2024-03-09,Nimal Perera,Petrol,50,2023-01-20,CP-2468
+32,Tuk-tuk,Podi Menike,Matara,Matara,170,22:08,14:08,631,157,18,2024-03-31,Kumara Silva,Petrol,96,2023-09-03,SP-1234
+33,Tuk-tuk,225,Kandy,Jaffna,279,23:08,14:08,792,126,42,2023-01-07,Dinesh Rathnayake,Diesel,87,2023-01-17,KN-3456
+34,Bus,Podi Menike,Colombo,Jaffna,105,13:08,13:08,590,70,1,2024-08-03,Ranjith Wijesinghe,Diesel,55,2024-06-28,GL-0987
+35,Train,200,Jaffna,Negombo,206,11:08,10:08,327,117,74,2024-08-24,Nimal Perera,Diesel,26,2024-08-16,WP-1122
+36,Tuk-tuk,105,Batticaloa,Peradeniya,20,13:08,10:08,743,61,58,2023-03-16,Kumara Silva,Petrol,31,2023-04-19,SP-1234
+37,Train,138,Batticaloa,Colombo,216,21:08,13:08,394,117,73,2024-09-14,Mohan Jayasundara,Electric,64,2024-01-16,GL-0987
+38,Bus,High Level Road,Matara,Galle,145,23:08,14:08,885,65,40,2024-06-04,Ranjith Wijesinghe,Diesel,76,2024-04-29,NP-4455
+39,Train,225,Jaffna,Matara,222,03:08,13:08,671,195,90,2023-11-29,Nimal Perera,Diesel,43,2024-01-14,KN-3456
+40,Bus,Elvitigala Mawatha,Negombo,Kandy,99,15:08,13:08,459,140,103,2023-04-20,Kumara Silva,Diesel,41,2023-11-21,KN-3456
+41,Tuk-tuk,240,Batticaloa,Badulla,176,06:08,12:08,785,116,54,2023-12-06,Sunil Fernando,Petrol,71,2023-09-05,GL-0987
+42,Bus,105,Colombo,Colombo,14,00:08,14:08,556,88,88,2023-10-09,Mohan Jayasundara,Diesel,75,2023-08-24,KN-3456
+43,Bus,High Level Road,Badulla,Peradeniya,68,07:08,12:08,370,177,5,2023-08-27,Sunil Fernando,Electric,88,2023-11-20,KN-3456
+44,Bus,Podi Menike,Jaffna,Peradeniya,255,09:08,13:08,151,68,6,2024-02-23,Mohan Jayasundara,Petrol,92,2023-08-31,GL-0987
+45,Tuk-tuk,Elvitigala Mawatha,Peradeniya,Badulla,26,04:08,12:08,649,186,113,2024-09-05,Dinesh Rathnayake,Petrol,28,2023-07-31,WP-1122
+46,Bus,225,Kandy,Colombo,218,14:08,12:08,456,159,57,2024-04-28,Ranjith Wijesinghe,Diesel,83,2023-05-16,KN-3456
+47,Bus,240,Negombo,Matara,118,10:08,14:08,952,136,8,2024-03-01,Nimal Perera,Diesel,40,2024-09-28,WP-1122
+48,Tuk-tuk,Udarata Menike,Negombo,Peradeniya,111,18:08,13:08,742,199,103,2024-04-02,Ranjith Wijesinghe,Diesel,39,2023-07-15,SP-1234
+49,Bus,105,Batticaloa,Badulla,8,19:08,12:08,831,12,10,2023-04-16,Ranjith Wijesinghe,Diesel,94,2024-04-23,KN-3456
+50,Train,200,Badulla,Matara,13,13:08,13:08,555,143,73,2023-02-28,Kumara Silva,Electric,61,2023-10-21,KN-3456
