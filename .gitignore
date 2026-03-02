@@ -1,0 +1,113 @@
+# =========================
+# OS / Editor
+# =========================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+.vscode/
+.idea/
+*.swp
+*.swo
+
+# =========================
+# Python
+# =========================
+__pycache__/
+*.py[cod]
+*$py.class
+*.pyd
+
+# Virtualenvs
+.venv/
+venv/
+env/
+ENV/
+.python-version
+
+# Build / packaging
+build/
+dist/
+*.egg-info/
+.eggs/
+pip-wheel-metadata/
+
+# Testing / coverage
+.pytest_cache/
+.coverage
+.coverage.*
+htmlcov/
+.tox/
+.mypy_cache/
+.ruff_cache/
+.pytype/
+.pyre/
+
+# Logs
+*.log
+
+# =========================
+# FastAPI / Runtime
+# =========================
+*.pid
+*.sqlite3
+
+# =========================
+# Environment secrets
+# =========================
+.env
+.env.*
+!.env.example
+
+# =========================
+# Docker
+# =========================
+*.tar
+docker-compose.override.yml
+
+# =========================
+# Alembic
+# =========================
+# keep alembic.ini + versions in git (do NOT ignore)
+alembic/__pycache__/
+
+# =========================
+# Data (IMPORTANT for your project)
+# =========================
+# Raw datasets are usually large & should NOT be committed
+# Keep a placeholder .gitkeep file in these folders if you want them in repo.
+data/raw/**
+!data/raw/.gitkeep
+!data/raw/**/.gitkeep
+
+# Processed/generated outputs should NOT be committed
+data/processed/**
+!data/processed/.gitkeep
+!data/processed/**/.gitkeep
+
+# Any temporary exports
+data/tmp/**
+data/cache/**
+
+# Parquet / large outputs (if generated anywhere else)
+*.parquet
+
+# =========================
+# Jupyter / Notebooks
+# =========================
+.ipynb_checkpoints/
+
+# =========================
+# Node (if any tooling exists in backend)
+# =========================
+node_modules/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =========================
+# Local backups
+# =========================
+*.bak
+*.tmp
+*.orig
