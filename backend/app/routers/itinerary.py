@@ -2,21 +2,16 @@ from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
-from app.schemas.itinerary import (
-    GenerateItineraryRequest,
-    GenerateItineraryResponse,
-    CostBreakdown,
-    ItineraryLeg,
-    ItineraryDay,
-)
+from app.schemas.itinerary import GenerateItineraryRequest
 from app.schemas.itinerary_store import SavedItinerarySummary, SavedItineraryDetail
-from app.services.itinerary_service import generate_itinerary
+from app.services.itinerary_service import generate_itinerary, parse_itinerary_text
 from app.services.itinerary_store_service import save_itinerary, list_saved_itineraries, get_saved_itinerary
+from app.schemas.itinerary import GenerateItineraryRequest, GenerateItineraryTextRequest
 
-router = APIRouter(prefix="/itinerary", tags=["itinerary"])
+router = APIRouter(prefix="/itinerary", tags=["Itinerary"])
 
 
-@router.post("/generate", response_model=GenerateItineraryResponse)
+@router.post("/generate")
 def generate(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
     total, remaining, breakdown, legs, days, notes = generate_itinerary(
         db=db,
@@ -33,20 +28,39 @@ def generate(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
             detail=f"Cannot generate within budget. Needed {total:.0f} LKR but budget is {req.budget_lkr:.0f} LKR.",
         )
 
-    return GenerateItineraryResponse(
-        total_cost_lkr=total,
-        remaining_budget_lkr=remaining,
-        cost_breakdown=CostBreakdown(
-            hotel_lkr=breakdown["hotel"],
-            food_lkr=breakdown["food"],
-            activities_lkr=breakdown["activities"],
-            transport_lkr=breakdown["transport"],
-            total_lkr=total,
-        ),
-        legs=[ItineraryLeg(**l) for l in legs],
-        days=[ItineraryDay(**d) for d in days],
-        notes=notes,
+    return {
+        "total_cost_lkr": total,
+        "remaining_budget_lkr": remaining,
+        "cost_breakdown": breakdown,
+        "legs": legs,
+        "days": days,
+        "notes": notes,
+    }
+
+
+# ✅ NEW: AI prompt endpoint (text -> constraints -> itinerary)
+@router.post("/generate-text")
+def generate_text(req: GenerateItineraryTextRequest, db: Session = Depends(get_db)):
+    parsed = parse_itinerary_text(db, req.text)
+
+    total, remaining, breakdown, legs, days, notes = generate_itinerary(
+        db=db,
+        days=parsed["days"],
+        budget_lkr=parsed["budget_lkr"],
+        group_size=parsed["group_size"],
+        interests=parsed["interests"],
+        start_location=parsed["start_location"],
     )
+
+    return {
+        "parsed_input": parsed,
+        "total_cost_lkr": total,
+        "remaining_budget_lkr": remaining,
+        "cost_breakdown": breakdown,
+        "legs": legs,
+        "days": days,
+        "notes": notes,
+    }
 
 
 @router.post("/generate-save", response_model=SavedItineraryDetail)
@@ -76,10 +90,10 @@ def generate_and_save(req: GenerateItineraryRequest, db: Session = Depends(get_d
         total_cost_lkr=total,
         remaining_budget_lkr=remaining,
         cost_breakdown={
-            "hotel": breakdown["hotel"],
-            "food": breakdown["food"],
-            "activities": breakdown["activities"],
-            "transport": breakdown["transport"],
+            "hotel": breakdown.get("hotel", 0),
+            "food": breakdown.get("food", 0),
+            "activities": breakdown.get("activities", 0),
+            "transport": breakdown.get("transport", 0),
             "total": total,
         },
         legs=legs,

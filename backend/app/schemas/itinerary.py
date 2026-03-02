@@ -44,3 +44,6 @@ class GenerateItineraryResponse(BaseModel):
     legs: List[ItineraryLeg]
     days: List[ItineraryDay]
     notes: Optional[str] = None
+
+class GenerateItineraryTextRequest(BaseModel):
+    text: str = Field(min_length=5, max_length=2000)
