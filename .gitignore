@@ -4,14 +4,13 @@
 .DS_Store
 Thumbs.db
 desktop.ini
-
 .vscode/
 .idea/
 *.swp
 *.swo
 
 # =========================
-# Python
+# Python (Backend)
 # =========================
 __pycache__/
 *.py[cod]
@@ -45,6 +44,30 @@ htmlcov/
 
 # Logs
 *.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+
+# =========================
+# Node / Frontend (Expo)
+# =========================
+node_modules/
+.expo/
+web-build/
+expo-env.d.ts
+.metro-health-check*
+*.tsbuildinfo
+
+# Native folders (if generated)
+/ios
+/android
+/frontend/ios
+/frontend/android
+*.jks
+*.p8
+*.p12
+*.key
+*.mobileprovision
 
 # =========================
 # FastAPI / Runtime
@@ -53,7 +76,7 @@ htmlcov/
 *.sqlite3
 
 # =========================
-# Environment secrets
+# Environment secrets (CRITICAL)
 # =========================
 .env
 .env.*
@@ -68,28 +91,21 @@ docker-compose.override.yml
 # =========================
 # Alembic
 # =========================
-# keep alembic.ini + versions in git (do NOT ignore)
 alembic/__pycache__/
 
 # =========================
-# Data (IMPORTANT for your project)
+# Data (Project specific)
 # =========================
-# Raw datasets are usually large & should NOT be committed
-# Keep a placeholder .gitkeep file in these folders if you want them in repo.
 data/raw/**
 !data/raw/.gitkeep
 !data/raw/**/.gitkeep
 
-# Processed/generated outputs should NOT be committed
 data/processed/**
 !data/processed/.gitkeep
 !data/processed/**/.gitkeep
 
-# Any temporary exports
 data/tmp/**
 data/cache/**
-
-# Parquet / large outputs (if generated anywhere else)
 *.parquet
 
 # =========================
@@ -98,16 +114,8 @@ data/cache/**
 .ipynb_checkpoints/
 
 # =========================
-# Node (if any tooling exists in backend)
-# =========================
-node_modules/
-npm-debug.log*
-yarn-debug.log*
-yarn-error.log*
-
-# =========================
 # Local backups
 # =========================
 *.bak
 *.tmp
-*.orig
+*.orig
