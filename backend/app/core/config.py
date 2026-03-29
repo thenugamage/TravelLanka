@@ -3,5 +3,9 @@ from dotenv import load_dotenv
 
 load_dotenv()  # allow local .env
 
-OPENAI_API_KEY = os.getenv("OPENAI_API_KEY", "").strip()
-OPENAI_MODEL = os.getenv("OPENAI_MODEL", "gpt-4o-mini").strip()  # structured outputs supported :contentReference[oaicite:1]{index=1}
+# Gemini Configuration
+GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
+GEMINI_MODEL = os.getenv("GEMINI_MODEL", "gemini-2.0-flash-lite").strip()
+
+# Google Maps Configuration
+GOOGLE_MAP_BACKEND_KEY = os.getenv("GOOGLE_MAP_BACKEND_KEY", "").strip()

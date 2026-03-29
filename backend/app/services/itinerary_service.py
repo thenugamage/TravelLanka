@@ -11,6 +11,7 @@ from app.services.llm_prompt_parser import parse_prompt_with_llm
 from app.core.mvp import MVP_DESTINATION_IDS
 from app.models.destination import Destination
 from app.models.transport_edge import TransportEdge
+from app.services.google_maps import google_maps_service
 
 import logging
 logger = logging.getLogger(__name__)
@@ -250,6 +251,18 @@ def generate_itinerary(
             + DEFAULT_ACTIVITIES_PER_DAY_PER_PERSON * group_size
         )
 
+        # Enrichment with Live Data (Phase 2)
+        live_info = {}
+        dest_obj = _get_mvp_destination(db, base, allowed_ids)
+        if dest_obj and dest_obj.google_place_id:
+            details = google_maps_service.get_place_details(dest_obj.google_place_id)
+            if details:
+                live_info = {
+                    "rating": details.get("rating"),
+                    "photo_url": details.get("url"), # Placeholder for the Maps URL
+                    "status": details.get("business_status")
+                }
+
         day_plans.append({
             "day": day,
             "base": base,
@@ -257,6 +270,7 @@ def generate_itinerary(
             "afternoon": f"Visit attractions in {base}",
             "evening": f"Local food experience in {base}",
             "day_cost_lkr": day_cost,
+            "live_data": live_info
         })
 
     total = fixed_total + transport_cost
