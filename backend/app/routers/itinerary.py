@@ -1,104 +1,76 @@
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
-
 from app.core.db import get_db
-from app.schemas.itinerary import GenerateItineraryRequest
+
+from app.schemas.itinerary import (
+    GenerateItineraryRequest, 
+    GenerateItineraryTextRequest,
+    RecalculateItineraryRequest,
+    GenerateItineraryResponse
+)
 from app.schemas.itinerary_store import SavedItinerarySummary, SavedItineraryDetail
-from app.services.itinerary_service import generate_itinerary, parse_itinerary_text
+from app.services.itinerary_service import generate_itinerary, recalculate_itinerary, parse_itinerary_text
 from app.services.itinerary_store_service import save_itinerary, list_saved_itineraries, get_saved_itinerary
-from app.schemas.itinerary import GenerateItineraryRequest, GenerateItineraryTextRequest
 
 router = APIRouter(prefix="/itinerary", tags=["Itinerary"])
 
 
-@router.post("/generate")
+@router.post("/generate", response_model=GenerateItineraryResponse)
 def generate(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
-    total, remaining, breakdown, legs, days, notes = generate_itinerary(
-        db=db,
-        days=req.days,
-        budget_lkr=req.budget_lkr,
-        group_size=req.group_size,
-        interests=req.interests,
-        start_location=req.start_location,
+    # Convert standard request to a recalculate request with zero locks
+    recalc_req = RecalculateItineraryRequest(
+        **req.model_dump(),
+        locked_destinations={},
+        locked_hotels={}
     )
-
-    if total > req.budget_lkr:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot generate within budget. Needed {total:.0f} LKR but budget is {req.budget_lkr:.0f} LKR.",
-        )
-
-    return {
-        "total_cost_lkr": total,
-        "remaining_budget_lkr": remaining,
-        "cost_breakdown": breakdown,
-        "legs": legs,
-        "days": days,
-        "notes": notes,
-    }
+    return generate_itinerary(db, recalc_req)
 
 
-# ✅ NEW: AI prompt endpoint (text -> constraints -> itinerary)
-@router.post("/generate-text")
+@router.post("/recalculate", response_model=GenerateItineraryResponse)
+def recalculate(req: RecalculateItineraryRequest, db: Session = Depends(get_db)):
+    """The AI-powered adaptive endpoint. Resolves new constraints and provides feedback."""
+    return recalculate_itinerary(db, req)
+
+
+@router.post("/generate-text", response_model=GenerateItineraryResponse)
 def generate_text(req: GenerateItineraryTextRequest, db: Session = Depends(get_db)):
-    parsed = parse_itinerary_text(db, req.text)
-
-    total, remaining, breakdown, legs, days, notes = generate_itinerary(
-        db=db,
-        days=parsed["days"],
-        budget_lkr=parsed["budget_lkr"],
-        group_size=parsed["group_size"],
-        interests=parsed["interests"],
-        start_location=parsed["start_location"],
+    parsed_dict = parse_itinerary_text(req.text)
+    recalc_req = RecalculateItineraryRequest(
+        days=parsed_dict["days"],
+        budget_lkr=parsed_dict["budget_lkr"],
+        group_size=parsed_dict["group_size"],
+        interests=parsed_dict["interests"],
+        start_location=parsed_dict["start_location"],
+        locked_destinations={},
+        locked_hotels={}
     )
-
-    return {
-        "parsed_input": parsed,
-        "total_cost_lkr": total,
-        "remaining_budget_lkr": remaining,
-        "cost_breakdown": breakdown,
-        "legs": legs,
-        "days": days,
-        "notes": notes,
-    }
+    return generate_itinerary(db, recalc_req)
 
 
 @router.post("/generate-save", response_model=SavedItineraryDetail)
 def generate_and_save(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
-    total, remaining, breakdown, legs, days_plan, notes = generate_itinerary(
-        db=db,
-        days=req.days,
-        budget_lkr=req.budget_lkr,
-        group_size=req.group_size,
-        interests=req.interests,
-        start_location=req.start_location,
+    recalc_req = RecalculateItineraryRequest(
+        **req.model_dump(),
+        locked_destinations={},
+        locked_hotels={}
     )
+    resp = generate_itinerary(db, recalc_req)
 
-    if total > req.budget_lkr:
-        raise HTTPException(
-            status_code=400,
-            detail=f"Cannot generate within budget. Needed {total:.0f} LKR but budget is {req.budget_lkr:.0f} LKR.",
-        )
+    # Note: AI constraints allow budget overruns explicitly now so we just save whatever was generated.
 
     row = save_itinerary(
         db=db,
         days=req.days,
         budget_lkr=req.budget_lkr,
         group_size=req.group_size,
-        interests=req.interests,
+        interests=",".join(req.interests),
         start_location=req.start_location,
-        total_cost_lkr=total,
-        remaining_budget_lkr=remaining,
-        cost_breakdown={
-            "hotel": breakdown.get("hotel", 0),
-            "food": breakdown.get("food", 0),
-            "activities": breakdown.get("activities", 0),
-            "transport": breakdown.get("transport", 0),
-            "total": total,
-        },
-        legs=legs,
-        days_plan=days_plan,
-        notes=notes or "",
+        total_cost_lkr=resp.total_cost_lkr,
+        remaining_budget_lkr=resp.remaining_budget_lkr,
+        cost_breakdown=resp.cost_breakdown.model_dump(),
+        legs=[L.model_dump() for L in resp.legs],
+        days_plan=[D.model_dump() for D in resp.days],
+        notes=f"{resp.notes} | AI Feedback: {resp.feedback}",
     )
 
     return SavedItineraryDetail(

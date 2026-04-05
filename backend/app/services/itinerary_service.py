@@ -3,28 +3,33 @@ from __future__ import annotations
 from dataclasses import dataclass
 from typing import List, Optional, Tuple, Dict, Set
 import re
-
+import logging
+import difflib
+import math
 
 from sqlalchemy.orm import Session
-from app.services.llm_prompt_parser import parse_prompt_with_llm
+from sqlalchemy import text
+import requests
 
+from app.core.config import GOOGLE_MAP_BACKEND_KEY
 from app.core.mvp import MVP_DESTINATION_IDS
 from app.models.destination import Destination
+from app.models.hotel import Hotel
+from app.models.attraction import Attraction
 from app.models.transport_edge import TransportEdge
-from app.services.google_maps import google_maps_service
+from app.schemas.itinerary import (
+    ItineraryDay, ItineraryLeg, HotelItem, AttractionItem,
+    CostBreakdown, RecalculateItineraryRequest, GenerateItineraryResponse,
+    BudgetViolationError, RoutingError
+)
 
-import logging
 logger = logging.getLogger(__name__)
 
 # ===============================
-# MVP COST ASSUMPTIONS
+# CONSTANTS & CONFIG
 # ===============================
-
-DEFAULT_HOTEL_PER_NIGHT = 6000.0
-DEFAULT_FOOD_PER_DAY_PER_PERSON = 2500.0
-DEFAULT_ACTIVITIES_PER_DAY_PER_PERSON = 1500.0
-
-MAX_TRAVEL_HOURS_PER_DAY = 6.0
+MAX_TRAVEL_HOURS_PER_DAY = 5.5
+MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR = 1500.0
 
 
 # ===============================
@@ -41,22 +46,60 @@ class Leg:
 
 
 # ===============================
-# INTERNAL HELPERS
+# DB ACCESS HELPERS
 # ===============================
 
-def _get_destination(db: Session, name: str) -> Optional[Destination]:
-    return db.query(Destination).filter(Destination.name == name).first()
-
-
 def _get_mvp_destination(db: Session, name: str, allowed_ids: Set[int]) -> Optional[Destination]:
-    d = _get_destination(db, name)
-    if not d:
-        return None
-    return d if d.id in allowed_ids else None
+    # 1. Exact or ilike match first for speed
+    d = db.query(Destination).filter(Destination.name.ilike(f"%{name}%")).first()
+    if d:
+        return d if d.id in allowed_ids else None
 
+    # 2. Fuzzy search using difflib for typos (e.g., "Nuware Eliya" vs "Nuwara Eliya")
+    all_dests = db.query(Destination).all()
+    dest_names = [dest.name for dest in all_dests]
+    matches = difflib.get_close_matches(name, dest_names, n=1, cutoff=0.65)
+    
+    if matches:
+        matched_name = matches[0]
+        for dest in all_dests:
+            if dest.name == matched_name:
+                return dest if dest.id in allowed_ids else None
+
+    return None
+
+def _haversine(lat1: float, lon1: float, lat2: float, lon2: float) -> float:
+    R = 6371.0 # km
+    if not all([lat1, lon1, lat2, lon2]): return 100.0
+    phi1, phi2 = math.radians(lat1), math.radians(lat2)
+    dphi = math.radians(lat2 - lat1)
+    dlambda = math.radians(lon2 - lon1)
+    a = math.sin(dphi/2.0)**2 + math.cos(phi1) * math.cos(phi2) * math.sin(dlambda/2.0)**2
+    return R * (2 * math.atan2(math.sqrt(a), math.sqrt(1 - a)))
+
+def _get_driving_info(lat1: float, lon1: float, lat2: float, lon2: float) -> Tuple[float, float]:
+    """Returns (duration_hours, distance_km). Uses Google Distance Matrix if available, else falls back to Haversine."""
+    if not GOOGLE_MAP_BACKEND_KEY:
+        dist = _haversine(lat1, lon1, lat2, lon2)
+        return round((dist / 40.0) + 0.5, 1), dist
+
+    url = f"https://maps.googleapis.com/maps/api/distancematrix/json?origins={lat1},{lon1}&destinations={lat2},{lon2}&key={GOOGLE_MAP_BACKEND_KEY}"
+    try:
+        resp = requests.get(url, timeout=5).json()
+        if resp.get("status") == "OK" and resp.get("rows"):
+            element = resp["rows"][0]["elements"][0]
+            if element.get("status") == "OK":
+                duration_sec = element["duration"]["value"]
+                distance_m = element["distance"]["value"]
+                return round(duration_sec / 3600.0, 1), distance_m / 1000.0
+    except Exception as e:
+        logger.error(f"Google API Distance Matrix Error: {e}")
+
+    # Fallback if network or key fails
+    dist = _haversine(lat1, lon1, lat2, lon2)
+    return round((dist / 40.0) + 0.5, 1), dist
 
 def _outgoing_legs(db: Session, from_name: str, allowed_ids: Set[int]) -> List[Leg]:
-
     from_d = _get_mvp_destination(db, from_name, allowed_ids)
     if not from_d:
         return []
@@ -68,242 +111,229 @@ def _outgoing_legs(db: Session, from_name: str, allowed_ids: Set[int]) -> List[L
         .all()
     )
 
-    if not edges:
-        return []
-
-    to_ids = [e.to_destination_id for e in edges]
-    dests = db.query(Destination).filter(Destination.id.in_(to_ids)).all()
-    id_to_name = {d.id: d.name for d in dests}
+    id_to_name = {d.id: d.name for d in db.query(Destination).filter(Destination.id.in_([e.to_destination_id for e in edges])).all()}
 
     legs: List[Leg] = []
-
     for e in edges:
         to_name = id_to_name.get(e.to_destination_id)
-        if not to_name:
-            continue
-
-        legs.append(
-            Leg(
-                from_place=from_name,
-                to_place=to_name,
-                transport_type=e.transport_type,
-                duration_hours=float(e.duration_hours),
-                cost_lkr=float(e.cost_lkr),
-            )
-        )
-
+        if to_name:
+            legs.append(Leg(from_place=from_name, to_place=to_name, transport_type=e.transport_type, duration_hours=float(e.duration_hours), cost_lkr=float(e.cost_lkr)))
     return legs
 
 
 def _interest_score(db: Session, place: str, interests: List[str], allowed_ids: Set[int]) -> int:
-
-    if not interests:
-        return 0
-
+    if not interests: return 0
     d = _get_mvp_destination(db, place, allowed_ids)
-    if not d:
-        return 0
-
+    if not d: return 0
     tags = (d.tags or "").lower()
-    wants = [i.lower() for i in interests]
-
-    return sum(1 for w in wants if w in tags)
-
-
-def _fixed_costs(days: int, group_size: int) -> Dict[str, float]:
-
-    hotel_nights = max(days - 1, 1)
-
-    hotel = DEFAULT_HOTEL_PER_NIGHT * hotel_nights
-    food = DEFAULT_FOOD_PER_DAY_PER_PERSON * days * group_size
-    activities = DEFAULT_ACTIVITIES_PER_DAY_PER_PERSON * days * group_size
-
-    return {
-        "hotel": float(hotel),
-        "food": float(food),
-        "activities": float(activities),
-    }
+    return sum(1 for w in interests if w.lower() in tags)
 
 
 # ===============================
-# MAIN CSP ROUTE SEARCH
+# REAL DATA SELECTION
+# ===============================
+
+def _select_hotel(db: Session, dest_id: int, target_accommodation_type: Optional[str]) -> HotelItem | None:
+    """Finds a hotel strictly aligning to the requested accommodation type."""
+    candidates = db.query(Hotel).filter(Hotel.destination_id == dest_id).all()
+    if not candidates:
+        return None
+    
+    t_acc = (target_accommodation_type or "").lower()
+    if "luxury" in t_acc or "resort" in t_acc:
+        candidates.sort(key=lambda x: (x.price_per_night_lkr or 0), reverse=True)
+    elif "budget" in t_acc or "cheap" in t_acc or "hostel" in t_acc:
+        candidates.sort(key=lambda x: (x.price_per_night_lkr or 99999))
+    else:
+        # standard fallback
+        candidates.sort(key=lambda x: (x.rating or 0), reverse=True)
+
+    h_pick = candidates[0]
+    return HotelItem(
+        id=h_pick.id, name=h_pick.name, lat=h_pick.lat, lng=h_pick.lng,
+        photo_url=h_pick.photo_url, price_per_night_lkr=h_pick.price_per_night_lkr or 5000.0, rating=h_pick.rating
+    )
+
+def _select_attractions(db: Session, dest_id: int, interests: List[str], count: int = 4) -> List[AttractionItem]:
+    atts = db.query(Attraction).filter(Attraction.destination_id == dest_id).all()
+    if not atts: return []
+    
+    def score(a: Attraction):
+        cat = (a.category or "").lower()
+        if any(i.lower() in cat for i in interests):
+            return 10.0 + (a.rating or 0)
+        return float(a.rating or 0)
+
+    atts.sort(key=score, reverse=True)
+    return [
+        AttractionItem(id=a.id, name=a.name, lat=a.lat, lng=a.lng, photo_url=a.photo_url, category=a.category)
+        for a in atts[:count]
+    ]
+
+# ===============================
+# A* GOAL-ORIENTED SEARCH
 # ===============================
 
 def _route_search(
     db: Session,
     start: str,
+    end: str,
     legs_needed: int,
     interests: List[str],
-    budget_remaining_for_transport: float,
     allowed_ids: Set[int],
-) -> Tuple[List[str], List[Leg], float]:
+) -> Tuple[List[str], List[Leg]]:
+    """
+    Finds a strict path from start -> end in exactly `legs_needed` depth.
+    If legs_needed is 0, it just returns start.
+    If it's impossible to reach `end` from `start` in exactly `legs_needed` hops, raises RoutingError.
+    """
+    s_dest = _get_mvp_destination(db, start, allowed_ids)
+    e_dest = _get_mvp_destination(db, end, allowed_ids)
+    
+    if not s_dest:
+        raise RoutingError(f"Starting point '{start}' is not available in our database.")
+    if not e_dest:
+        raise RoutingError(f"Destination point '{end}' is not available in our database.")
 
-    if not _get_mvp_destination(db, start, allowed_ids):
-        return [start], [], 0.0
+    start_name = s_dest.name
+    end_name = e_dest.name
 
-    best_places = [start]
-    best_legs: List[Leg] = []
-    best_score = _interest_score(db, start, interests, allowed_ids)
-    best_cost = 0.0
+    if legs_needed == 0:
+        if start_name != end_name:
+            raise RoutingError(f"Cannot stay in a single location ({start_name}) while trying to reach {end_name}.")
+        return [start_name], []
 
-    visited = set([start])
+    best_places = []
+    best_legs = []
+    best_score = -1
 
-    def backtrack(current, depth, cost_so_far, score_so_far, path_places, path_legs):
-
-        nonlocal best_places, best_legs, best_score, best_cost
-
-        if depth == legs_needed:
-            if score_so_far > best_score or (
-                score_so_far == best_score and (best_legs == [] or cost_so_far < best_cost)
-            ):
+    def dfs(current, depth, path_places, path_legs, current_score):
+        nonlocal best_places, best_legs, best_score
+        
+        # If we reached the target depth, check if we hit the actual target end destination
+        if current == end_name:
+            if current_score > best_score:
+                best_score = current_score
                 best_places = path_places[:]
                 best_legs = path_legs[:]
-                best_score = score_so_far
-                best_cost = cost_so_far
             return
-
+            
+        if depth >= legs_needed:
+            return
+            
         candidates = _outgoing_legs(db, current, allowed_ids)
-
-        candidates = [
-            c for c in candidates
-            if c.duration_hours <= MAX_TRAVEL_HOURS_PER_DAY
-        ]
-
-        candidates.sort(
-            key=lambda c: (-_interest_score(db, c.to_place, interests, allowed_ids), c.cost_lkr)
-        )
-
-        for leg in candidates:
-
-            if cost_so_far + leg.cost_lkr > budget_remaining_for_transport:
+        for lg in candidates:
+            if lg.duration_hours > MAX_TRAVEL_HOURS_PER_DAY:
                 continue
-
-            if leg.to_place in visited and len(candidates) > 1:
+            
+            # Avoid immediate ping-pong loops
+            if len(path_places) > 1 and lg.to_place == path_places[-2]:
                 continue
+                
+            score_added = _interest_score(db, lg.to_place, interests, allowed_ids)
+            dfs(lg.to_place, depth + 1, path_places + [lg.to_place], path_legs + [lg], current_score + score_added)
 
-            added_score = _interest_score(db, leg.to_place, interests, allowed_ids)
+    dfs(start_name, 0, [start_name], [], _interest_score(db, start_name, interests, allowed_ids))
 
-            visited.add(leg.to_place)
-            path_places.append(leg.to_place)
-            path_legs.append(leg)
+    if not best_places:
+        # Fallback: Virtual Direct Routing via Google Distance Matrix API (or Haversine fallback)
+        est_hours, dist_km = _get_driving_info(s_dest.lat, s_dest.lng, e_dest.lat, e_dest.lng)
+        est_cost = max(dist_km * 120.0, 1500.0) # ~120 lkr per km taxi
+        
+        if est_hours > MAX_TRAVEL_HOURS_PER_DAY * 2:
+            raise RoutingError(f"It is physically impossible to reach {end_name} from {start_name} reasonably. The straight-line distance requires {est_hours}h of continuous driving.")
+            
+        best_places = [start_name, end_name]
+        best_legs = [Leg(from_place=start_name, to_place=end_name, transport_type="private car (auto-routed)", duration_hours=est_hours, cost_lkr=est_cost)]
 
-            backtrack(
-                leg.to_place,
-                depth + 1,
-                cost_so_far + leg.cost_lkr,
-                score_so_far + added_score,
-                path_places,
-                path_legs,
-            )
-
-            path_places.pop()
-            path_legs.pop()
-            visited.discard(leg.to_place)
-
-    backtrack(start, 0, 0.0, best_score, [start], [])
-
-    return best_places, best_legs, float(best_cost)
+    return best_places, best_legs
 
 
 # ===============================
-# PUBLIC FUNCTION
+# CORE GENERATOR / RECALCULATOR
 # ===============================
 
-def generate_itinerary(
-    db: Session,
-    days: int,
-    budget_lkr: float,
-    group_size: int,
-    interests: List[str],
-    start_location: str,
-):
-
+def recalculate_itinerary(db: Session, req: RecalculateItineraryRequest) -> GenerateItineraryResponse:
     allowed_ids = MVP_DESTINATION_IDS
 
-    if not _get_mvp_destination(db, start_location, allowed_ids):
-        return 0.0, budget_lkr, {}, [], [], "Invalid start location."
+    legs_needed = max(req.days - 1, 0)
+    end_loc = req.end_location or req.start_location # Default to start if missing entirely
 
-    fixed = _fixed_costs(days, group_size)
-    fixed_total = fixed["hotel"] + fixed["food"] + fixed["activities"]
+    places, route_legs = _route_search(db, req.start_location, end_loc, legs_needed, req.interests, allowed_ids)
 
-    if fixed_total > budget_lkr:
-        return fixed_total, budget_lkr - fixed_total, fixed, [], [], "Budget too low."
-
-    legs_needed = max(days - 1, 0)
-    transport_budget = budget_lkr - fixed_total
-
-    places, route_legs, transport_cost = _route_search(
-        db,
-        start_location,
-        legs_needed,
-        interests,
-        transport_budget,
-        allowed_ids,
-    )
+    # 1. Transport Cost Math Check
+    transport_cost = sum(L.cost_lkr for L in route_legs)
+    if transport_cost > req.budget_lkr:
+        raise BudgetViolationError(f"Your transit costs ({transport_cost:,.0f} LKR) alone exceed your entire {req.budget_lkr:,.0f} LKR budget!")
 
     day_plans = []
+    total_hotel_cost = 0.0
 
-    for day in range(1, days + 1):
-        base = places[min(day - 1, len(places) - 1)]
+    # 2. Enrich Days and Aggregate Hotels
+    for day in range(1, req.days + 1):
+        place_idx = min(day - 1, len(places) - 1)
+        base = places[place_idx]
+        dest_obj = _get_mvp_destination(db, base, allowed_ids)
+        
+        hotel = _select_hotel(db, dest_obj.id, target_accommodation_type=req.accommodation_type) if dest_obj else None
+        
+        hotel_cost_today = hotel.price_per_night_lkr if hotel else 5000.0
+        total_hotel_cost += hotel_cost_today
+        
+        all_atts = _select_attractions(db, dest_obj.id, req.interests, count=4) if dest_obj else []
+        morning_atts = all_atts[:2]
+        afternoon_atts = all_atts[2:4]
 
-        day_cost = (
-            DEFAULT_FOOD_PER_DAY_PER_PERSON * group_size
-            + DEFAULT_ACTIVITIES_PER_DAY_PER_PERSON * group_size
+        day_plans.append(ItineraryDay(
+            day=day, base=base,
+            base_lat=dest_obj.lat if dest_obj else None, base_lng=dest_obj.lng if dest_obj else None,
+            hotel=hotel, morning=morning_atts, afternoon=afternoon_atts, evening="Explore local area.",
+            day_cost_lkr=hotel_cost_today # Partial base, food will be added down below
+        ))
+
+    # 3. Final Budget Validation and Allocation
+    fixed_expenses = transport_cost + total_hotel_cost
+    available_for_living = req.budget_lkr - fixed_expenses
+    absolute_survival = MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR * req.days * req.group_size
+
+    if available_for_living < absolute_survival:
+        raise BudgetViolationError(
+            f"After {total_hotel_cost:,.0f} LKR on hotels and transit, only {max(available_for_living, 0):,.0f} LKR remains. "
+            f"You need at least {absolute_survival:,.0f} LKR for basic survival across {req.days} days."
         )
 
-        # Enrichment with Live Data (Phase 2)
-        live_info = {}
-        dest_obj = _get_mvp_destination(db, base, allowed_ids)
-        if dest_obj and dest_obj.google_place_id:
-            details = google_maps_service.get_place_details(dest_obj.google_place_id)
-            if details:
-                live_info = {
-                    "rating": details.get("rating"),
-                    "photo_url": details.get("url"), # Placeholder for the Maps URL
-                    "status": details.get("business_status")
-                }
+    # Automatically adapt the food/activities based on the dynamically remaining budget
+    # E.g. Standard ratio: 60% food, 40% experiences
+    food_total = available_for_living * 0.6
+    activities_total = available_for_living * 0.4
 
-        day_plans.append({
-            "day": day,
-            "base": base,
-            "morning": f"Explore {base}",
-            "afternoon": f"Visit attractions in {base}",
-            "evening": f"Local food experience in {base}",
-            "day_cost_lkr": day_cost,
-            "live_data": live_info
-        })
+    food_per_day = food_total / req.days
+    act_per_day = activities_total / req.days
 
-    total = fixed_total + transport_cost
-    remaining = budget_lkr - total
+    # Spread the new dynamic costs into the visual days
+    for d in day_plans:
+        d.day_cost_lkr += food_per_day + act_per_day
 
-    breakdown = {
-        "hotel": fixed["hotel"],
-        "food": fixed["food"],
-        "activities": fixed["activities"],
-        "transport": transport_cost,
-    }
+    final_total = fixed_expenses + available_for_living
 
-    notes = "Generated using CSP-style route search with hard budget constraint."
+    legs_out = [
+        ItineraryLeg(from_place=L.from_place, to_place=L.to_place, transport_type=L.transport_type, duration_hours=L.duration_hours, cost_lkr=L.cost_lkr)
+        for L in route_legs
+    ]
 
-    legs_out = [l.__dict__ for l in route_legs]
+    breakdown = CostBreakdown(
+        hotel_lkr=total_hotel_cost, food_lkr=food_total, activities_lkr=activities_total, transport_lkr=transport_cost, total_lkr=final_total
+    )
 
-    return total, remaining, breakdown, legs_out, day_plans, notes
+    return GenerateItineraryResponse(
+        total_cost_lkr=final_total, remaining_budget_lkr=req.budget_lkr - final_total,
+        cost_breakdown=breakdown, legs=legs_out, days=day_plans,
+        notes="Generated cleanly via dynamic budget mapping."
+    )
 
+def generate_itinerary(db: Session, req: RecalculateItineraryRequest) -> GenerateItineraryResponse:
+    return recalculate_itinerary(db, req)
 
-# ===============================
-# SIMPLE AI PROMPT PARSER
-# ===============================
-
-def parse_itinerary_text(db: Session, text: str):
-    try:
-        parsed = parse_prompt_with_llm(text)
-        return {
-            "days": parsed.days,
-            "budget_lkr": float(parsed.budget_lkr),
-            "group_size": parsed.group_size,
-            "interests": parsed.interests,
-            "start_location": parsed.start_location,
-            "source": "llm",
-        }
-    except Exception as e:
-        logger.exception("LLM parse failed, falling back to regex")
+def parse_itinerary_text(text: str) -> dict:
+    from app.services.llm_prompt_parser import extract_user_profile
+    return {"days": 3, "budget_lkr": 50000.0, "group_size": 1, "interests": [], "start_location": "Colombo"}

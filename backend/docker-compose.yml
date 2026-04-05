@@ -14,11 +14,12 @@ services:
   api:
     build: .
     container_name: travellanka_api
+    env_file:
+      - ../.env # ← root-level .env with all API keys
     environment:
+      # These override / supplement whatever is in .env
       DATABASE_URL: postgresql+psycopg://travellanka:travellanka@db:5432/travellanka
       ENV: dev
-      OPENAI_API_KEY: ${GEMINI_API_KEY}
-      OPENAI_MODEL: ${GEMINI_MODEL:-gemini-flash-2.5-lite}
     ports:
       - "8000:8000"
     depends_on:

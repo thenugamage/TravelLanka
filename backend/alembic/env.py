@@ -12,6 +12,7 @@ from app.models.transport_edge import TransportEdge  # noqa
 from app.models.itinerary_plan import ItineraryPlan  # noqa
 
 # New production tables
+from app.models.hotel import Hotel  # noqa
 from app.models.attraction import Attraction  # noqa
 from app.models.event import Event  # noqa
 from app.models.climate_monthly import ClimateMonthly  # noqa
