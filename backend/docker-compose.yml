@@ -17,8 +17,8 @@ services:
     env_file:
       - ../.env # ← root-level .env with all API keys
     environment:
-      # These override / supplement whatever is in .env
-      DATABASE_URL: postgresql+psycopg://travellanka:travellanka@db:5432/travellanka
+      # Use .env via interpolation or fallback to local docker db
+      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://travellanka:travellanka@db:5432/travellanka}
       ENV: dev
     ports:
       - "8000:8000"

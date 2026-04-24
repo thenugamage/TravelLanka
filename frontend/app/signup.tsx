@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   StyleSheet,
   Text,
@@ -13,11 +13,44 @@ import {
   TouchableWithoutFeedback,
   KeyboardAvoidingView,
   Platform,
+  ActivityIndicator,
 } from 'react-native';
 import { useRouter, Stack } from 'expo-router';
 import { Ionicons } from '@expo/vector-icons';
+import { registerUser } from '../services/api';
+
 export default function SignUpScreen() {
   const router = useRouter();
+  const [email, setEmail] = useState('');
+  const [password, setPassword] = useState('');
+  const [confirmPassword, setConfirmPassword] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  const handleSignUp = async () => {
+    if (!email || !password || !confirmPassword) {
+      setError('Please fill in all fields.');
+      return;
+    }
+    if (password !== confirmPassword) {
+      setError('Passwords do not match.');
+      return;
+    }
+    if (password.length < 8) {
+      setError('Password must be at least 8 characters.');
+      return;
+    }
+    setError('');
+    setLoading(true);
+    try {
+      await registerUser(email, password);
+      router.replace('/signin');
+    } catch (e: any) {
+      setError(e.message || 'Registration failed. Please try again.');
+    } finally {
+      setLoading(false);
+    }
+  };
 
   return (
     <ImageBackground
@@ -29,19 +62,16 @@ export default function SignUpScreen() {
       <TouchableWithoutFeedback onPress={Keyboard.dismiss}>
         <SafeAreaView style={styles.safeArea}>
           <StatusBar barStyle="light-content" />
-          
-          <KeyboardAvoidingView 
+
+          <KeyboardAvoidingView
             behavior={Platform.OS === 'ios' ? 'padding' : 'height'}
             style={styles.container}
           >
             <View style={styles.innerContainer}>
-              {/* Title */}
               <Text style={styles.title}>Sign Up</Text>
 
-              {/* Glassmorphism Form Container */}
               <View style={styles.formContainer}>
-                
-                {/* E-mail Input */}
+
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>E-mail</Text>
                   <View style={styles.inputWrapper}>
@@ -51,11 +81,12 @@ export default function SignUpScreen() {
                       placeholderTextColor="rgba(255, 255, 255, 0.4)"
                       keyboardType="email-address"
                       autoCapitalize="none"
+                      value={email}
+                      onChangeText={setEmail}
                     />
                   </View>
                 </View>
 
-                {/* Password Input */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Password</Text>
                   <View style={styles.inputWrapper}>
@@ -63,11 +94,12 @@ export default function SignUpScreen() {
                       style={styles.input}
                       placeholderTextColor="rgba(255, 255, 255, 0.4)"
                       secureTextEntry
+                      value={password}
+                      onChangeText={setPassword}
                     />
                   </View>
                 </View>
 
-                {/* Confirm Password Input */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Confirm Password</Text>
                   <View style={styles.inputWrapper}>
@@ -75,18 +107,20 @@ export default function SignUpScreen() {
                       style={styles.input}
                       placeholderTextColor="rgba(255, 255, 255, 0.4)"
                       secureTextEntry
+                      value={confirmPassword}
+                      onChangeText={setConfirmPassword}
                     />
                   </View>
                 </View>
 
-                {/* Phone Number Input */}
+                {/* Phone Number (display only — not sent to backend yet) */}
                 <View style={styles.inputGroup}>
                   <Text style={styles.inputLabel}>Phone Number</Text>
                   <View style={[styles.inputWrapper, styles.phoneInputWrapper]}>
                     <View style={styles.flagContainer}>
-                      <Image 
-                        source={require('../assets/images/Sri Lanka flag.png')} 
-                        style={styles.flagIcon} 
+                      <Image
+                        source={require('../assets/images/Sri Lanka flag.png')}
+                        style={styles.flagIcon}
                       />
                       <Ionicons name="chevron-down" size={12} color="#4ADE80" style={styles.dropdownIcon} />
                     </View>
@@ -100,15 +134,23 @@ export default function SignUpScreen() {
                   </View>
                 </View>
 
-                {/* Sign Up Button */}
-                <TouchableOpacity style={styles.signUpButton}>
-                  <Text style={styles.signUpButtonText}>Sign Up</Text>
+                {error ? <Text style={styles.errorText}>{error}</Text> : null}
+
+                <TouchableOpacity
+                  style={styles.signUpButton}
+                  onPress={handleSignUp}
+                  disabled={loading}
+                >
+                  {loading ? (
+                    <ActivityIndicator color="#000000" />
+                  ) : (
+                    <Text style={styles.signUpButtonText}>Sign Up</Text>
+                  )}
                 </TouchableOpacity>
 
               </View>
 
-              {/* Back Button */}
-              <TouchableOpacity 
+              <TouchableOpacity
                 style={styles.backButton}
                 onPress={() => router.back()}
               >
@@ -214,12 +256,21 @@ const styles = StyleSheet.create({
   phoneInput: {
     paddingLeft: 0,
   },
+  errorText: {
+    color: '#FF6B6B',
+    fontSize: 13,
+    textAlign: 'center',
+    marginBottom: 10,
+    width: '100%',
+  },
   signUpButton: {
     backgroundColor: '#A8F4AC',
     paddingVertical: 12,
     paddingHorizontal: 40,
     borderRadius: 25,
     marginTop: 15,
+    minWidth: 120,
+    alignItems: 'center',
     shadowColor: '#A8F4AC',
     shadowOffset: { width: 0, height: 0 },
     shadowOpacity: 0.8,

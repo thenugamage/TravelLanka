@@ -1,5 +1,8 @@
 import os
 from logging.config import fileConfig
+from dotenv import load_dotenv
+
+load_dotenv(os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), ".env"))
 
 from alembic import context
 from sqlalchemy import engine_from_config, pool
@@ -18,6 +21,7 @@ from app.models.event import Event  # noqa
 from app.models.climate_monthly import ClimateMonthly  # noqa
 from app.models.reviews_agg import ReviewsAgg  # noqa
 from app.models.raw_import import RawImport  # noqa
+from app.models.user import User  # noqa
 
 config = context.config
 if config.config_file_name is not None:
