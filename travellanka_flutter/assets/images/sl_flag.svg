@@ -1,0 +1,25 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 36 36">
+  <defs>
+    <clipPath id="c"><circle cx="18" cy="18" r="18"/></clipPath>
+  </defs>
+  <g clip-path="url(#c)">
+    <!-- Gold background/border -->
+    <rect width="36" height="36" fill="#FCD116"/>
+    <!-- Orange stripe -->
+    <rect x="2.5" y="2.5" width="6" height="31" fill="#FF7900"/>
+    <!-- Green stripe -->
+    <rect x="8.5" y="2.5" width="5.5" height="31" fill="#007A3D"/>
+    <!-- Maroon main section -->
+    <rect x="14" y="2.5" width="19.5" height="31" fill="#8D153A"/>
+    <!-- Gold inner border on maroon -->
+    <rect x="14" y="2.5" width="19.5" height="31" fill="none" stroke="#FCD116" stroke-width="1"/>
+    <!-- Simplified lion (gold shape) -->
+    <circle cx="23.5" cy="18" r="5" fill="#FCD116"/>
+    <circle cx="23.5" cy="18" r="3.2" fill="#8D153A"/>
+    <!-- Bo leaves (simplified dots) -->
+    <circle cx="16.5" cy="10" r="1.2" fill="#007A3D"/>
+    <circle cx="16.5" cy="26" r="1.2" fill="#007A3D"/>
+    <circle cx="30.5" cy="10" r="1.2" fill="#007A3D"/>
+    <circle cx="30.5" cy="26" r="1.2" fill="#007A3D"/>
+  </g>
+</svg>

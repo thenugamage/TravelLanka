@@ -4,7 +4,8 @@
       "Bash(npx tsc *)",
       "Bash(ipconfig)",
       "Bash(findstr /i \"IPv4\")",
-      "Bash(docker compose *)"
+      "Bash(docker compose *)",
+      "Bash(flutter --version)"
     ]
   }
 }
