@@ -31,8 +31,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
     super.dispose();
   }
 
-  // ── Register logic ────────────────────────────────────────────────────────
-
   Future<void> _handleSignUp() async {
     final email = _emailController.text.trim();
     final password = _passwordController.text;
@@ -58,7 +56,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isLoading = true);
     try {
-      // full_name derived from the email prefix (no name field in the UI)
       final fullName = email.split('@').first;
       await AuthService.register(
         email: email,
@@ -68,9 +65,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       if (!mounted) return;
       Navigator.push(
         context,
-        MaterialPageRoute(
-          builder: (_) => VerificationScreen(email: email),
-        ),
+        MaterialPageRoute(builder: (_) => VerificationScreen(email: email)),
       );
     } on ApiException catch (e) {
       if (!mounted) return;
@@ -98,23 +93,24 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Scaffold(
       resizeToAvoidBottomInset: true,
       body: Stack(
+        fit: StackFit.expand,
         children: [
-          _buildBackground(),
+          Image.asset('assets/images/signup-bg.png', fit: BoxFit.cover),
           SafeArea(
             child: Column(
               children: [
-                const SizedBox(height: 12),
+                const SizedBox(height: 18),
                 _buildTitle(),
-                const SizedBox(height: 12),
+                const SizedBox(height: 16),
                 Expanded(
                   child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 20),
+                    padding: const EdgeInsets.symmetric(horizontal: 22),
                     child: _buildCard(),
                   ),
                 ),
                 const SizedBox(height: 16),
                 _buildBackButton(),
-                const SizedBox(height: 24),
+                const SizedBox(height: 28),
               ],
             ),
           ),
@@ -123,80 +119,61 @@ class _SignUpScreenState extends State<SignUpScreen> {
     );
   }
 
-  Widget _buildBackground() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF7ABFB0),
-            Color(0xFF5A9A82),
-            Color(0xFF3D7A60),
-            Color(0xFF2D5E48),
-            Color(0xFF1E3D30),
-          ],
-          stops: [0.0, 0.25, 0.5, 0.75, 1.0],
-        ),
-      ),
-    );
-  }
-
   Widget _buildTitle() {
     return Text(
       'Sign Up',
       style: GoogleFonts.dancingScript(
-        fontSize: 46,
+        fontSize: 48,
         fontWeight: FontWeight.w700,
-        color: Colors.black87,
+        color: const Color(0xFF000000),
       ),
     );
   }
 
   Widget _buildCard() {
     return ClipRRect(
-      borderRadius: BorderRadius.circular(32),
+      borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 14, sigmaY: 14),
+        filter: ImageFilter.blur(sigmaX: 18, sigmaY: 18),
         child: Container(
-          padding: const EdgeInsets.fromLTRB(24, 32, 24, 36),
+          padding: const EdgeInsets.fromLTRB(26, 30, 26, 34),
           decoration: BoxDecoration(
-            color: const Color(0xFF1C2E26).withValues(alpha: 0.68),
-            borderRadius: BorderRadius.circular(32),
+            color: const Color(0xFF141115).withValues(alpha: 0.70),
+            borderRadius: BorderRadius.circular(28),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
               _buildFieldLabel('E-mail'),
               const SizedBox(height: 10),
-              _buildTextField(
+              _buildGlassTextField(
                 controller: _emailController,
                 hint: 'youremail@email.com',
                 keyboardType: TextInputType.emailAddress,
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               _buildFieldLabel('Password'),
               const SizedBox(height: 10),
-              _buildPasswordField(
+              _buildGlassPasswordField(
                 controller: _passwordController,
                 obscure: _obscurePassword,
                 onToggle: () =>
                     setState(() => _obscurePassword = !_obscurePassword),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               _buildFieldLabel('Confirm Password'),
               const SizedBox(height: 10),
-              _buildPasswordField(
+              _buildGlassPasswordField(
                 controller: _confirmPasswordController,
                 obscure: _obscureConfirm,
                 onToggle: () =>
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
-              const SizedBox(height: 22),
+              const SizedBox(height: 20),
               _buildFieldLabel('Phone Number'),
               const SizedBox(height: 10),
-              _buildPhoneField(),
-              const SizedBox(height: 34),
+              _buildGlassPhoneField(),
+              const SizedBox(height: 30),
               _buildSignUpButton(),
             ],
           ),
@@ -209,23 +186,20 @@ class _SignUpScreenState extends State<SignUpScreen> {
     return Text(
       text,
       style: const TextStyle(
-        color: Colors.white,
-        fontSize: 16,
+        color: Color(0xFFFFFFFF),
+        fontSize: 15,
         fontWeight: FontWeight.w500,
-        letterSpacing: 0.3,
+        letterSpacing: 0.2,
       ),
     );
   }
 
-  InputDecoration _inputDecoration({String hint = ''}) {
+  InputDecoration _glassInputDecoration({String hint = ''}) {
     return InputDecoration(
       hintText: hint,
-      hintStyle: TextStyle(
-        color: Colors.white.withValues(alpha: 0.38),
-        fontSize: 13,
-      ),
+      hintStyle: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 13),
       filled: true,
-      fillColor: const Color(0xFF8DD8C8).withValues(alpha: 0.45),
+      fillColor: const Color(0xFF40C9A2).withValues(alpha: 0.26),
       border: OutlineInputBorder(
         borderRadius: BorderRadius.circular(30),
         borderSide: BorderSide.none,
@@ -236,111 +210,131 @@ class _SignUpScreenState extends State<SignUpScreen> {
       ),
       focusedBorder: OutlineInputBorder(
         borderRadius: BorderRadius.circular(30),
-        borderSide: const BorderSide(color: Color(0xFF40C9A2), width: 1.5),
+        borderSide: const BorderSide(color: Color(0xFF40C9A2), width: 1.2),
       ),
-      contentPadding:
-          const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+      contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
     );
   }
 
-  Widget _buildTextField({
+  Widget _buildGlassTextField({
     required TextEditingController controller,
     String hint = '',
     TextInputType? keyboardType,
   }) {
-    return TextField(
-      controller: controller,
-      keyboardType: keyboardType,
-      style: const TextStyle(color: Colors.white, fontSize: 15),
-      decoration: _inputDecoration(hint: hint),
-    );
-  }
-
-  Widget _buildPasswordField({
-    required TextEditingController controller,
-    required bool obscure,
-    required VoidCallback onToggle,
-  }) {
-    return TextField(
-      controller: controller,
-      obscureText: obscure,
-      style: const TextStyle(color: Colors.white, fontSize: 15),
-      decoration: _inputDecoration().copyWith(
-        suffixIcon: IconButton(
-          icon: Icon(
-            obscure ? Icons.visibility_off : Icons.visibility,
-            color: Colors.white54,
-            size: 20,
-          ),
-          onPressed: onToggle,
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: TextField(
+          controller: controller,
+          keyboardType: keyboardType,
+          style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 15),
+          decoration: _glassInputDecoration(hint: hint),
         ),
       ),
     );
   }
 
-  Widget _buildPhoneField() {
-    return Container(
-      height: 54,
-      decoration: BoxDecoration(
-        color: const Color(0xFF8DD8C8).withValues(alpha: 0.45),
-        borderRadius: BorderRadius.circular(30),
+  Widget _buildGlassPasswordField({
+    required TextEditingController controller,
+    required bool obscure,
+    required VoidCallback onToggle,
+  }) {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: TextField(
+          controller: controller,
+          obscureText: obscure,
+          style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 15),
+          decoration: _glassInputDecoration().copyWith(
+            suffixIcon: IconButton(
+              icon: Icon(
+                obscure ? Icons.visibility_off : Icons.visibility,
+                color: const Color(0xFF40C9A2),
+                size: 20,
+              ),
+              onPressed: onToggle,
+            ),
+          ),
+        ),
       ),
-      child: Row(
-        children: [
-          const SizedBox(width: 10),
-          GestureDetector(
-            onTap: () {},
-            child: Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                border: Border.all(
-                  color: Colors.white.withValues(alpha: 0.3),
+    );
+  }
+
+  Widget _buildGlassPhoneField() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(30),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: Container(
+          height: 54,
+          decoration: BoxDecoration(
+            color: const Color(0xFF40C9A2).withValues(alpha: 0.26),
+            borderRadius: BorderRadius.circular(30),
+          ),
+          child: Row(
+            children: [
+              const SizedBox(width: 14),
+              GestureDetector(
+                onTap: () {},
+                child: Container(
+                  width: 32,
+                  height: 32,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(
+                      color: const Color(0xFF40C9A2).withValues(alpha: 0.6),
+                    ),
+                  ),
+                  child: ClipOval(
+                    child: SvgPicture.asset(
+                      'assets/images/sl_flag.svg',
+                      fit: BoxFit.cover,
+                    ),
+                  ),
                 ),
               ),
-              child: ClipOval(
-                child: SvgPicture.asset(
-                  'assets/images/sl_flag.svg',
-                  fit: BoxFit.cover,
+              const SizedBox(width: 4),
+              const Icon(Icons.keyboard_arrow_down,
+                  color: Color(0xFF40C9A2), size: 18),
+              const SizedBox(width: 8),
+              const Text(
+                '+94',
+                style: TextStyle(
+                  color: Color(0xFFFDFFFC),
+                  fontSize: 15,
+                  fontWeight: FontWeight.w600,
                 ),
               ),
-            ),
-          ),
-          const SizedBox(width: 4),
-          const Icon(Icons.keyboard_arrow_down,
-              color: Colors.white70, size: 18),
-          const SizedBox(width: 8),
-          const Text(
-            '+94',
-            style: TextStyle(
-              color: Colors.white,
-              fontSize: 15,
-              fontWeight: FontWeight.w600,
-            ),
-          ),
-          const SizedBox(width: 8),
-          Container(width: 1, height: 24, color: Colors.white30),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TextField(
-              controller: _phoneController,
-              keyboardType: TextInputType.phone,
-              style: const TextStyle(color: Colors.white, fontSize: 15),
-              decoration: InputDecoration(
-                border: InputBorder.none,
-                hintText: '771929396',
-                hintStyle: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.38),
-                  fontSize: 14,
-                ),
-                isDense: true,
-                contentPadding: EdgeInsets.zero,
+              const SizedBox(width: 10),
+              Container(
+                width: 1,
+                height: 22,
+                color: const Color(0xFF40C9A2).withValues(alpha: 0.5),
               ),
-            ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: TextField(
+                  controller: _phoneController,
+                  keyboardType: TextInputType.phone,
+                  style:
+                      const TextStyle(color: Color(0xFFFDFFFC), fontSize: 15),
+                  decoration: const InputDecoration(
+                    border: InputBorder.none,
+                    hintText: '771929396',
+                    hintStyle:
+                        TextStyle(color: Color(0xFFCCCCCC), fontSize: 14),
+                    isDense: true,
+                    contentPadding: EdgeInsets.zero,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 16),
+            ],
           ),
-          const SizedBox(width: 16),
-        ],
+        ),
       ),
     );
   }
@@ -348,45 +342,51 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget _buildSignUpButton() {
     return GestureDetector(
       onTap: _isLoading ? null : _handleSignUp,
-      child: Container(
-        width: 170,
-        height: 50,
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: _isLoading
-                ? [const Color(0xFF9EDDD0), const Color(0xFF70B8A8)]
-                : [const Color(0xFF7EECD4), const Color(0xFF38C9A2)],
-            begin: Alignment.centerLeft,
-            end: Alignment.centerRight,
-          ),
-          borderRadius: BorderRadius.circular(30),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF38C9A2).withValues(alpha: 0.4),
-              blurRadius: 14,
-              offset: const Offset(0, 5),
-            ),
-          ],
-        ),
-        child: Center(
-          child: _isLoading
-              ? const SizedBox(
-                  width: 22,
-                  height: 22,
-                  child: CircularProgressIndicator(
-                    strokeWidth: 2.5,
-                    color: Color(0xFF1A2A22),
-                  ),
-                )
-              : const Text(
-                  'Sign Up',
-                  style: TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w700,
-                    color: Color(0xFF1A2A22),
-                    letterSpacing: 0.4,
-                  ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            width: 170,
+            height: 50,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                colors: _isLoading
+                    ? [const Color(0xFF80D4B0), const Color(0xFF60B090)]
+                    : [const Color(0xFFA3F7B5), const Color(0xFF40C9A2)],
+                begin: Alignment.centerLeft,
+                end: Alignment.centerRight,
+              ),
+              borderRadius: BorderRadius.circular(30),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF40C9A2).withValues(alpha: 0.4),
+                  blurRadius: 14,
+                  offset: const Offset(0, 5),
                 ),
+              ],
+            ),
+            child: Center(
+              child: _isLoading
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.5,
+                        color: Color(0xFF141115),
+                      ),
+                    )
+                  : const Text(
+                      'Sign Up',
+                      style: TextStyle(
+                        fontSize: 15,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF000000),
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+            ),
+          ),
         ),
       ),
     );
@@ -395,27 +395,33 @@ class _SignUpScreenState extends State<SignUpScreen> {
   Widget _buildBackButton() {
     return GestureDetector(
       onTap: () => Navigator.pop(context),
-      child: Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 28, vertical: 13),
-        decoration: BoxDecoration(
-          color: Colors.black.withValues(alpha: 0.55),
-          borderRadius: BorderRadius.circular(30),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(Icons.arrow_back, color: Colors.white, size: 16),
-            SizedBox(width: 8),
-            Text(
-              'Back',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: 15,
-                fontWeight: FontWeight.w500,
-              ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(30),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            padding:
+                const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFF141115).withValues(alpha: 0.75),
+              borderRadius: BorderRadius.circular(30),
             ),
-          ],
+            child: const Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.arrow_back, color: Color(0xFFCCCCCC), size: 16),
+                SizedBox(width: 8),
+                Text(
+                  'Back',
+                  style: TextStyle(
+                    color: Color(0xFFCCCCCC),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w500,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

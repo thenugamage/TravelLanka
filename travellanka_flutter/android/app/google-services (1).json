@@ -1,0 +1,47 @@
+{
+  "project_info": {
+    "project_number": "799543365833",
+    "project_id": "travellanka-b7d08",
+    "storage_bucket": "travellanka-b7d08.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:799543365833:android:430b3e1332ccd5d5c6bd18",
+        "android_client_info": {
+          "package_name": "com.travellanka.travel_lanka_app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "799543365833-4ptdh0bneanf5c9kqtm1ja0g8ffh7a8d.apps.googleusercontent.com",
+          "client_type": 1,
+          "android_info": {
+            "package_name": "com.travellanka.travel_lanka_app",
+            "certificate_hash": "db862d318f645d2b7a3089d57fa9472ef009c947"
+          }
+        },
+        {
+          "client_id": "799543365833-q29ir9813p5oi18gfr91us4vi27ashmv.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyC2t53ztLksSKrBkboF-QrqIkPIhMP_Iq0"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "799543365833-q29ir9813p5oi18gfr91us4vi27ashmv.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

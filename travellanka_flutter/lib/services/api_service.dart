@@ -74,6 +74,20 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  /// POST /auth/google  →  Token { access_token, token_type }
+  static Future<Map<String, dynamic>> googleLogin({
+    required String idToken,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/auth/google'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'id_token': idToken}),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
   // ── Health ────────────────────────────────────────────────────────────────
 
   static Future<bool> ping() async {

@@ -14,14 +14,22 @@ class LandingPage extends StatelessWidget {
         width: double.infinity,
         height: double.infinity,
         decoration: const BoxDecoration(
-          color: Color(0xFF2AABEE),
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [
+              Color(0xFF2176FF),
+              Color(0xFF33A1FD),
+            ],
+            stops: [0.5, 1.0],
+          ),
         ),
         child: SafeArea(
           child: Column(
             children: [
               const Spacer(flex: 3),
               _buildLogo(),
-              const SizedBox(height: 20),
+              const SizedBox(height: 14),
               _buildTagline(),
               const Spacer(flex: 4),
               _buildButtons(context),
@@ -35,10 +43,10 @@ class LandingPage extends StatelessWidget {
 
   Widget _buildLogo() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 32),
+      padding: const EdgeInsets.symmetric(horizontal: 40),
       child: SvgPicture.asset(
         'assets/images/logo.svg',
-        width: 260,
+        width: 240,
         fit: BoxFit.contain,
       ),
     );
@@ -58,27 +66,23 @@ class LandingPage extends StatelessWidget {
 
   Widget _buildButtons(BuildContext context) {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 48),
+      padding: const EdgeInsets.symmetric(horizontal: 60),
       child: Column(
         children: [
-          _GradientButton(
+          _TealButton(
             label: 'Sign In',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SignInScreen()),
-              );
-            },
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SignInScreen()),
+            ),
           ),
-          const SizedBox(height: 16),
-          _GradientButton(
+          const SizedBox(height: 18),
+          _TealButton(
             label: 'Sign Up',
-            onPressed: () {
-              Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const SignUpScreen()),
-              );
-            },
+            onPressed: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SignUpScreen()),
+            ),
           ),
         ],
       ),
@@ -86,14 +90,11 @@ class LandingPage extends StatelessWidget {
   }
 }
 
-class _GradientButton extends StatelessWidget {
+class _TealButton extends StatelessWidget {
   final String label;
   final VoidCallback onPressed;
 
-  const _GradientButton({
-    required this.label,
-    required this.onPressed,
-  });
+  const _TealButton({required this.label, required this.onPressed});
 
   @override
   Widget build(BuildContext context) {
@@ -101,18 +102,18 @@ class _GradientButton extends StatelessWidget {
       onTap: onPressed,
       child: Container(
         width: double.infinity,
-        height: 52,
+        height: 50,
         decoration: BoxDecoration(
           gradient: const LinearGradient(
-            colors: [Color(0xFF6EE7C7), Color(0xFF38C9A2)],
+            colors: [Color(0xFFA3F7B5), Color(0xFF40C9A2)],
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
           ),
           borderRadius: BorderRadius.circular(30),
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFF38C9A2).withValues(alpha: 0.35),
-              blurRadius: 10,
+              color: const Color(0xFF40C9A2).withValues(alpha: 0.35),
+              blurRadius: 12,
               offset: const Offset(0, 4),
             ),
           ],
@@ -121,10 +122,10 @@ class _GradientButton extends StatelessWidget {
           child: Text(
             label,
             style: const TextStyle(
-              fontSize: 16,
-              fontWeight: FontWeight.w600,
-              color: Color(0xFF1A1A2E),
-              letterSpacing: 0.5,
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              color: Color(0xFF000000),
+              letterSpacing: 0.3,
             ),
           ),
         ),

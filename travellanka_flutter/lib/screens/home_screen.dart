@@ -40,12 +40,17 @@ class _HomeScreenState extends State<HomeScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
+      backgroundColor: const Color(0xFF141115),
       body: Stack(
         children: [
           _buildBackground(),
           SafeArea(
             child: _isLoading
-                ? const Center(child: CircularProgressIndicator(color: Color(0xFF40C9A2)))
+                ? const Center(
+                    child: CircularProgressIndicator(
+                      color: Color(0xFF33A1FD),
+                    ),
+                  )
                 : _buildContent(),
           ),
         ],
@@ -60,10 +65,10 @@ class _HomeScreenState extends State<HomeScreen> {
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFF2AABEE),
-            Color(0xFF1A8EC0),
-            Color(0xFF0F6A90),
+            Color(0xFF1A2340),
+            Color(0xFF141115),
           ],
+          stops: [0.0, 0.45],
         ),
       ),
     );
@@ -72,9 +77,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildContent() {
     return Column(
       children: [
-        const SizedBox(height: 24),
+        const SizedBox(height: 20),
         _buildHeader(),
-        const SizedBox(height: 32),
+        const SizedBox(height: 28),
         Expanded(child: _buildBody()),
       ],
     );
@@ -82,27 +87,35 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildHeader() {
     return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 24),
+      padding: const EdgeInsets.symmetric(horizontal: 22),
       child: Row(
         children: [
-          SvgPicture.asset('assets/images/logo.svg', width: 120),
+          SvgPicture.asset('assets/images/logo.svg', width: 110),
           const Spacer(),
           GestureDetector(
             onTap: _logout,
             child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 10),
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
               decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.18),
+                color: const Color(0xFF2176FF).withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: Colors.white.withValues(alpha: 0.35)),
+                border: Border.all(
+                    color: const Color(0xFF2176FF).withValues(alpha: 0.4)),
               ),
               child: const Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
-                  Icon(Icons.logout, color: Colors.white, size: 16),
+                  Icon(Icons.logout, color: Color(0xFF33A1FD), size: 15),
                   SizedBox(width: 6),
-                  Text('Logout',
-                      style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w600)),
+                  Text(
+                    'Logout',
+                    style: TextStyle(
+                      color: Color(0xFF33A1FD),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -119,7 +132,17 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildWelcomeCard(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 24),
+          const Text(
+            'Quick Actions',
+            style: TextStyle(
+              color: Color(0xFFCCCCCC),
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              letterSpacing: 0.8,
+            ),
+          ),
+          const SizedBox(height: 14),
           _buildQuickActions(),
           const SizedBox(height: 32),
         ],
@@ -131,23 +154,24 @@ class _HomeScreenState extends State<HomeScreen> {
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
+        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(28),
+          padding: const EdgeInsets.all(26),
           decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.18),
+            color: const Color(0xFF2176FF).withValues(alpha: 0.10),
             borderRadius: BorderRadius.circular(28),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.3)),
+            border: Border.all(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.30)),
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text(
+              const Text(
                 'Welcome back,',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.8),
-                  fontSize: 16,
+                  color: Color(0xFFCCCCCC),
+                  fontSize: 15,
                 ),
               ),
               const SizedBox(height: 6),
@@ -156,15 +180,15 @@ class _HomeScreenState extends State<HomeScreen> {
                 style: GoogleFonts.dancingScript(
                   fontSize: 36,
                   fontWeight: FontWeight.w700,
-                  color: Colors.white,
+                  color: const Color(0xFFFDFFFC),
                 ),
               ),
-              const SizedBox(height: 16),
-              Text(
+              const SizedBox(height: 14),
+              const Text(
                 'Ready to explore Sri Lanka? Plan your perfect trip.',
                 style: TextStyle(
-                  color: Colors.white.withValues(alpha: 0.85),
-                  fontSize: 14,
+                  color: Color(0xFFE6E6E6),
+                  fontSize: 13,
                   height: 1.5,
                 ),
               ),
@@ -177,10 +201,30 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildQuickActions() {
     final actions = [
-      _ActionItem(icon: Icons.map_outlined, label: 'Plan Trip', color: const Color(0xFF40C9A2)),
-      _ActionItem(icon: Icons.chat_bubble_outline, label: 'AI Chat', color: const Color(0xFF7EECD4)),
-      _ActionItem(icon: Icons.bookmark_outline, label: 'Saved', color: const Color(0xFF38C9A2)),
-      _ActionItem(icon: Icons.explore_outlined, label: 'Explore', color: const Color(0xFF50D4B0)),
+      _ActionItem(
+        icon: Icons.map_outlined,
+        label: 'Plan Trip',
+        color: const Color(0xFF2176FF),
+        glowColor: const Color(0xFF2176FF),
+      ),
+      _ActionItem(
+        icon: Icons.chat_bubble_outline,
+        label: 'AI Chat',
+        color: const Color(0xFF33A1FD),
+        glowColor: const Color(0xFF33A1FD),
+      ),
+      _ActionItem(
+        icon: Icons.bookmark_outline,
+        label: 'Saved',
+        color: const Color(0xFF40C9A2),
+        glowColor: const Color(0xFF40C9A2),
+      ),
+      _ActionItem(
+        icon: Icons.explore_outlined,
+        label: 'Explore',
+        color: const Color(0xFFA3F7B5),
+        glowColor: const Color(0xFF40C9A2),
+      ),
     ];
 
     return GridView.count(
@@ -189,36 +233,55 @@ class _HomeScreenState extends State<HomeScreen> {
       physics: const NeverScrollableScrollPhysics(),
       crossAxisSpacing: 14,
       mainAxisSpacing: 14,
-      childAspectRatio: 1.4,
+      childAspectRatio: 1.35,
       children: actions.map(_buildActionCard).toList(),
     );
   }
 
   Widget _buildActionCard(_ActionItem item) {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          decoration: BoxDecoration(
-            color: Colors.white.withValues(alpha: 0.15),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(color: Colors.white.withValues(alpha: 0.25)),
-          ),
-          child: Column(
-            mainAxisAlignment: MainAxisAlignment.center,
-            children: [
-              Icon(item.icon, color: item.color, size: 32),
-              const SizedBox(height: 10),
-              Text(
-                item.label,
-                style: const TextStyle(
-                  color: Colors.white,
-                  fontSize: 14,
-                  fontWeight: FontWeight.w600,
+    return GestureDetector(
+      onTap: () {},
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            decoration: BoxDecoration(
+              color: const Color(0xFF141115).withValues(alpha: 0.70),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                  color: item.color.withValues(alpha: 0.30), width: 1),
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Container(
+                  width: 48,
+                  height: 48,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: item.color.withValues(alpha: 0.12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: item.glowColor.withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: Icon(item.icon, color: item.color, size: 24),
                 ),
-              ),
-            ],
+                const SizedBox(height: 10),
+                Text(
+                  item.label,
+                  style: const TextStyle(
+                    color: Color(0xFFFDFFFC),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),
@@ -230,5 +293,11 @@ class _ActionItem {
   final IconData icon;
   final String label;
   final Color color;
-  const _ActionItem({required this.icon, required this.label, required this.color});
+  final Color glowColor;
+  const _ActionItem({
+    required this.icon,
+    required this.label,
+    required this.color,
+    required this.glowColor,
+  });
 }
