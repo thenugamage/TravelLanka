@@ -3,7 +3,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
+import 'chat_screen.dart';
 import 'landing_page.dart';
+import 'explore_screen.dart';
+import 'plan_trip_screen.dart';
+import 'saved_trips_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -240,7 +244,22 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildActionCard(_ActionItem item) {
     return GestureDetector(
-      onTap: () {},
+      onTap: () {
+        switch (item.label) {
+          case 'Plan Trip':
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const PlanTripScreen()));
+          case 'AI Chat':
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ChatScreen()));
+          case 'Saved':
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const SavedTripsScreen()));
+          case 'Explore':
+            Navigator.push(context,
+                MaterialPageRoute(builder: (_) => const ExploreScreen()));
+        }
+      },
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: BackdropFilter(

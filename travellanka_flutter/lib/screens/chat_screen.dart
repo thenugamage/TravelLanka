@@ -1,0 +1,494 @@
+import 'dart:ui';
+import 'package:flutter/material.dart';
+import '../services/api_service.dart';
+import '../widgets/itinerary_card.dart';
+
+// ── Data model ────────────────────────────────────────────────────────────────
+
+enum _Role { user, bot }
+
+class _Message {
+  final _Role role;
+  final String text;
+  final Map<String, dynamic>? itinerary;
+
+  const _Message({required this.role, required this.text, this.itinerary});
+
+  Map<String, dynamic> toHistory() => {
+        'role': role == _Role.user ? 'user' : 'assistant',
+        'content': text,
+      };
+}
+
+// ── Screen ────────────────────────────────────────────────────────────────────
+
+class ChatScreen extends StatefulWidget {
+  const ChatScreen({super.key});
+
+  @override
+  State<ChatScreen> createState() => _ChatScreenState();
+}
+
+class _ChatScreenState extends State<ChatScreen>
+    with TickerProviderStateMixin {
+  final _messages = <_Message>[];
+  final _inputController = TextEditingController();
+  final _scrollController = ScrollController();
+  bool _isLoading = false;
+  Map<String, dynamic>? _currentItinerary;
+  Map<String, dynamic>? _userProfile;
+
+  late AnimationController _dotController;
+
+  @override
+  void initState() {
+    super.initState();
+    _dotController = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 1200),
+    )..repeat();
+
+    _addBotMessage(
+      "Hi! I'm your AI Travel Planner for Sri Lanka. Tell me about your trip — "
+      "how many days, your budget (in LKR), where you want to start, "
+      "and what kind of activities you enjoy.",
+    );
+  }
+
+  @override
+  void dispose() {
+    _dotController.dispose();
+    _inputController.dispose();
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  void _addBotMessage(String text, {Map<String, dynamic>? itinerary}) {
+    setState(() {
+      _messages.add(_Message(role: _Role.bot, text: text, itinerary: itinerary));
+    });
+    _scrollToBottom();
+  }
+
+  void _scrollToBottom() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (_scrollController.hasClients) {
+        _scrollController.animateTo(
+          _scrollController.position.maxScrollExtent,
+          duration: const Duration(milliseconds: 300),
+          curve: Curves.easeOut,
+        );
+      }
+    });
+  }
+
+  Future<void> _sendMessage() async {
+    final text = _inputController.text.trim();
+    if (text.isEmpty || _isLoading) return;
+
+    _inputController.clear();
+    setState(() {
+      _messages.add(_Message(role: _Role.user, text: text));
+      _isLoading = true;
+    });
+    _scrollToBottom();
+
+    try {
+      final history = _messages
+          .where((m) => m.role == _Role.user || m.itinerary == null)
+          .map((m) => m.toHistory())
+          .toList();
+
+      final response = await ApiService.sendChatMessage(
+        message: text,
+        history: history,
+        currentItinerary: _currentItinerary,
+        userProfile: _userProfile,
+      );
+
+      final reply = response['reply'] as String? ?? '';
+      final updated = response['updated'] as bool? ?? false;
+      Map<String, dynamic>? itinerary;
+
+      if (response['user_profile'] != null) {
+        _userProfile = response['user_profile'] as Map<String, dynamic>;
+      }
+
+      if (updated && response['itinerary'] != null) {
+        itinerary = response['itinerary'] as Map<String, dynamic>;
+        _currentItinerary = itinerary;
+      }
+
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _addBotMessage(reply, itinerary: itinerary);
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _addBotMessage('Sorry, something went wrong: ${e.message}');
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isLoading = false);
+        _addBotMessage('Connection error. Please check your network and try again.');
+      }
+    }
+  }
+
+  // ── Build ─────────────────────────────────────────────────────────────────
+
+  @override
+  Widget build(BuildContext context) {
+    return Scaffold(
+      backgroundColor: const Color(0xFF0E1320),
+      appBar: _buildAppBar(),
+      body: Column(
+        children: [
+          Expanded(child: _buildMessageList()),
+          _buildInputBar(),
+        ],
+      ),
+    );
+  }
+
+  PreferredSizeWidget _buildAppBar() {
+    final hasItinerary = _currentItinerary != null;
+    return AppBar(
+      backgroundColor: const Color(0xFF141115),
+      elevation: 0,
+      surfaceTintColor: Colors.transparent,
+      leading: IconButton(
+        icon: const Icon(Icons.arrow_back_ios_new,
+            color: Color(0xFF33A1FD), size: 18),
+        onPressed: () => Navigator.pop(context),
+      ),
+      title: Row(
+        children: [
+          Container(
+            width: 36,
+            height: 36,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2176FF).withValues(alpha: 0.4),
+                  blurRadius: 8,
+                ),
+              ],
+            ),
+            child: const Icon(Icons.smart_toy_outlined,
+                color: Colors.white, size: 18),
+          ),
+          const SizedBox(width: 10),
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'AI Travel Planner',
+                style: TextStyle(
+                  color: Color(0xFFFDFFFC),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              Text(
+                hasItinerary ? 'Trip in progress' : 'Ready to plan',
+                style: TextStyle(
+                  color: hasItinerary
+                      ? const Color(0xFF40C9A2)
+                      : const Color(0xFF888888),
+                  fontSize: 11,
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+      actions: [
+        if (hasItinerary)
+          IconButton(
+            icon: const Icon(Icons.refresh, color: Color(0xFF33A1FD), size: 20),
+            tooltip: 'Reset conversation',
+            onPressed: _confirmReset,
+          ),
+        const SizedBox(width: 4),
+      ],
+      bottom: PreferredSize(
+        preferredSize: const Size.fromHeight(1),
+        child: Container(
+          height: 1,
+          color: const Color(0xFF2176FF).withValues(alpha: 0.2),
+        ),
+      ),
+    );
+  }
+
+  void _confirmReset() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A2035),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Reset conversation?',
+            style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
+        content: const Text(
+          'This will clear the current itinerary and start fresh.',
+          style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel',
+                style: TextStyle(color: Color(0xFF888888))),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              setState(() {
+                _messages.clear();
+                _currentItinerary = null;
+                _userProfile = null;
+              });
+              _addBotMessage(
+                "Fresh start! Tell me about your ideal Sri Lanka trip — "
+                "duration, budget (LKR), starting point, and interests.",
+              );
+            },
+            child: const Text('Reset',
+                style: TextStyle(color: Color(0xFF40C9A2))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  // ── Message list ──────────────────────────────────────────────────────────
+
+  Widget _buildMessageList() {
+    return ListView.builder(
+      controller: _scrollController,
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+      itemCount: _messages.length + (_isLoading ? 1 : 0),
+      itemBuilder: (_, i) {
+        if (i == _messages.length) return _buildTypingIndicator();
+        return _buildMessageItem(_messages[i]);
+      },
+    );
+  }
+
+  Widget _buildMessageItem(_Message msg) {
+    final isUser = msg.role == _Role.user;
+    return Padding(
+      padding: EdgeInsets.only(
+        top: 6,
+        bottom: msg.itinerary != null ? 2 : 6,
+        left: isUser ? 48 : 0,
+        right: isUser ? 0 : 48,
+      ),
+      child: Column(
+        crossAxisAlignment:
+            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        children: [
+          _buildBubble(msg.text, isUser),
+          if (msg.itinerary != null) ...[
+            const SizedBox(height: 8),
+            ItineraryCard(data: msg.itinerary!),
+          ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildBubble(String text, bool isUser) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      decoration: BoxDecoration(
+        gradient: isUser
+            ? const LinearGradient(
+                colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+              )
+            : null,
+        color: isUser ? null : const Color(0xFF1A2035),
+        borderRadius: BorderRadius.only(
+          topLeft: const Radius.circular(18),
+          topRight: const Radius.circular(18),
+          bottomLeft: Radius.circular(isUser ? 18 : 4),
+          bottomRight: Radius.circular(isUser ? 4 : 18),
+        ),
+        border: isUser
+            ? null
+            : Border.all(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.25),
+                width: 1,
+              ),
+      ),
+      child: Text(
+        text,
+        style: TextStyle(
+          color: isUser ? Colors.white : const Color(0xFFE6E6E6),
+          fontSize: 13,
+          height: 1.5,
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTypingIndicator() {
+    return Padding(
+      padding: const EdgeInsets.only(top: 6, bottom: 6, right: 48),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A2035),
+          borderRadius: const BorderRadius.only(
+            topLeft: Radius.circular(18),
+            topRight: Radius.circular(18),
+            bottomRight: Radius.circular(18),
+            bottomLeft: Radius.circular(4),
+          ),
+          border: Border.all(
+            color: const Color(0xFF2176FF).withValues(alpha: 0.25),
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: List.generate(3, (i) => _buildDot(i)),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDot(int index) {
+    return AnimatedBuilder(
+      animation: _dotController,
+      builder: (_, _) {
+        final phase = (_dotController.value + index / 3) % 1.0;
+        final scale = phase < 0.5
+            ? 0.6 + 0.4 * (phase * 2)
+            : 0.6 + 0.4 * ((1 - phase) * 2);
+        return Container(
+          margin: const EdgeInsets.symmetric(horizontal: 3),
+          width: 8 * scale,
+          height: 8 * scale,
+          decoration: BoxDecoration(
+            shape: BoxShape.circle,
+            color: const Color(0xFF33A1FD).withValues(alpha: 0.8),
+          ),
+        );
+      },
+    );
+  }
+
+  // ── Input bar ─────────────────────────────────────────────────────────────
+
+  Widget _buildInputBar() {
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
+      decoration: BoxDecoration(
+        color: const Color(0xFF141115),
+        border: Border(
+          top: BorderSide(
+            color: const Color(0xFF2176FF).withValues(alpha: 0.2),
+          ),
+        ),
+      ),
+      child: Row(
+        children: [
+          Expanded(child: _buildInputField()),
+          const SizedBox(width: 10),
+          _buildSendButton(),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildInputField() {
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(24),
+      child: BackdropFilter(
+        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+        child: TextField(
+          controller: _inputController,
+          style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 14),
+          maxLines: 4,
+          minLines: 1,
+          textInputAction: TextInputAction.send,
+          onSubmitted: (_) => _sendMessage(),
+          decoration: InputDecoration(
+            hintText: 'Ask me about your Sri Lanka trip…',
+            hintStyle: const TextStyle(
+              color: Color(0xFF888888),
+              fontSize: 13,
+            ),
+            filled: true,
+            fillColor: const Color(0xFF1A2035).withValues(alpha: 0.9),
+            border: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: BorderSide.none,
+            ),
+            enabledBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: BorderSide(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.3),
+              ),
+            ),
+            focusedBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(24),
+              borderSide: const BorderSide(
+                color: Color(0xFF33A1FD),
+                width: 1.2,
+              ),
+            ),
+            contentPadding:
+                const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSendButton() {
+    return GestureDetector(
+      onTap: _sendMessage,
+      child: Container(
+        width: 48,
+        height: 48,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          gradient: _isLoading
+              ? LinearGradient(
+                  colors: [
+                    const Color(0xFF40C9A2).withValues(alpha: 0.4),
+                    const Color(0xFF40C9A2).withValues(alpha: 0.4),
+                  ],
+                )
+              : const LinearGradient(
+                  colors: [Color(0xFF40C9A2), Color(0xFFA3F7B5)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+          boxShadow: _isLoading
+              ? []
+              : [
+                  BoxShadow(
+                    color: const Color(0xFF40C9A2).withValues(alpha: 0.4),
+                    blurRadius: 10,
+                    offset: const Offset(0, 3),
+                  ),
+                ],
+        ),
+        child: Icon(
+          _isLoading ? Icons.hourglass_top_rounded : Icons.send_rounded,
+          color: _isLoading ? const Color(0xFF888888) : const Color(0xFF141115),
+          size: 20,
+        ),
+      ),
+    );
+  }
+}

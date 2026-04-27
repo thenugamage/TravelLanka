@@ -1,5 +1,5 @@
 from pydantic import BaseModel, Field
-from typing import List, Optional, Literal, Dict, Any
+from typing import List, Optional, Literal, Dict, Any, Union
 
 class BudgetViolationError(Exception):
     pass
@@ -20,7 +20,7 @@ class AttractionItem(MapPoint):
     category: Optional[str] = None
 
 class HotelItem(MapPoint):
-    id: int
+    id: Union[int, str]   # int from DB, str from StayEasy partner API
     photo_url: Optional[str] = None
     price_per_night_lkr: float
     rating: Optional[float] = None

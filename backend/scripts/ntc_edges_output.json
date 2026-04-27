@@ -1,0 +1,226 @@
+[
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 2,
+    "transport_type": "bus",
+    "duration_hours": 2.5,
+    "cost_lkr": 458.0
+  },
+  {
+    "from_destination_id": 2,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 2.5,
+    "cost_lkr": 458.0
+  },
+  {
+    "from_destination_id": 18,
+    "to_destination_id": 2,
+    "transport_type": "bus",
+    "duration_hours": 2.36,
+    "cost_lkr": 452.0
+  },
+  {
+    "from_destination_id": 2,
+    "to_destination_id": 18,
+    "transport_type": "bus",
+    "duration_hours": 2.36,
+    "cost_lkr": 452.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 6,
+    "transport_type": "bus",
+    "duration_hours": 2.75,
+    "cost_lkr": 439.0
+  },
+  {
+    "from_destination_id": 6,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 2.75,
+    "cost_lkr": 439.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 8,
+    "transport_type": "bus",
+    "duration_hours": 4.85,
+    "cost_lkr": 970.0
+  },
+  {
+    "from_destination_id": 8,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 4.85,
+    "cost_lkr": 970.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 15,
+    "transport_type": "bus",
+    "duration_hours": 4.18,
+    "cost_lkr": 801.0
+  },
+  {
+    "from_destination_id": 15,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 4.18,
+    "cost_lkr": 801.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 11,
+    "transport_type": "bus",
+    "duration_hours": 4.18,
+    "cost_lkr": 726.0
+  },
+  {
+    "from_destination_id": 11,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 4.18,
+    "cost_lkr": 726.0
+  },
+  {
+    "from_destination_id": 8,
+    "to_destination_id": 2,
+    "transport_type": "bus",
+    "duration_hours": 3.62,
+    "cost_lkr": 995.0
+  },
+  {
+    "from_destination_id": 2,
+    "to_destination_id": 8,
+    "transport_type": "bus",
+    "duration_hours": 3.62,
+    "cost_lkr": 995.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 4,
+    "transport_type": "bus",
+    "duration_hours": 2.69,
+    "cost_lkr": 712.0
+  },
+  {
+    "from_destination_id": 4,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 2.69,
+    "cost_lkr": 712.0
+  },
+  {
+    "from_destination_id": 15,
+    "to_destination_id": 21,
+    "transport_type": "bus",
+    "duration_hours": 6.73,
+    "cost_lkr": 1475.0
+  },
+  {
+    "from_destination_id": 21,
+    "to_destination_id": 15,
+    "transport_type": "bus",
+    "duration_hours": 6.73,
+    "cost_lkr": 1475.0
+  },
+  {
+    "from_destination_id": 6,
+    "to_destination_id": 8,
+    "transport_type": "bus",
+    "duration_hours": 3.77,
+    "cost_lkr": 652.0
+  },
+  {
+    "from_destination_id": 8,
+    "to_destination_id": 6,
+    "transport_type": "bus",
+    "duration_hours": 3.77,
+    "cost_lkr": 652.0
+  },
+  {
+    "from_destination_id": 18,
+    "to_destination_id": 8,
+    "transport_type": "bus",
+    "duration_hours": 5.2,
+    "cost_lkr": 1098.0
+  },
+  {
+    "from_destination_id": 8,
+    "to_destination_id": 18,
+    "transport_type": "bus",
+    "duration_hours": 5.2,
+    "cost_lkr": 1098.0
+  },
+  {
+    "from_destination_id": 2,
+    "to_destination_id": 11,
+    "transport_type": "bus",
+    "duration_hours": 3.02,
+    "cost_lkr": 524.0
+  },
+  {
+    "from_destination_id": 11,
+    "to_destination_id": 2,
+    "transport_type": "bus",
+    "duration_hours": 3.02,
+    "cost_lkr": 524.0
+  },
+  {
+    "from_destination_id": 2,
+    "to_destination_id": 21,
+    "transport_type": "bus",
+    "duration_hours": 3.99,
+    "cost_lkr": 660.0
+  },
+  {
+    "from_destination_id": 21,
+    "to_destination_id": 2,
+    "transport_type": "bus",
+    "duration_hours": 3.99,
+    "cost_lkr": 660.0
+  },
+  {
+    "from_destination_id": 1,
+    "to_destination_id": 21,
+    "transport_type": "bus",
+    "duration_hours": 5.9,
+    "cost_lkr": 935.0
+  },
+  {
+    "from_destination_id": 21,
+    "to_destination_id": 1,
+    "transport_type": "bus",
+    "duration_hours": 5.9,
+    "cost_lkr": 935.0
+  },
+  {
+    "from_destination_id": 17,
+    "to_destination_id": 11,
+    "transport_type": "bus",
+    "duration_hours": 4.97,
+    "cost_lkr": 895.0
+  },
+  {
+    "from_destination_id": 11,
+    "to_destination_id": 17,
+    "transport_type": "bus",
+    "duration_hours": 4.97,
+    "cost_lkr": 895.0
+  },
+  {
+    "from_destination_id": 11,
+    "to_destination_id": 21,
+    "transport_type": "bus",
+    "duration_hours": 2.53,
+    "cost_lkr": 439.0
+  },
+  {
+    "from_destination_id": 21,
+    "to_destination_id": 11,
+    "transport_type": "bus",
+    "duration_hours": 2.53,
+    "cost_lkr": 439.0
+  }
+]

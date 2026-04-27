@@ -131,6 +131,45 @@ def explain_modification(
     return "Itinerary constraints evaluated."
 
 
+def generate_plan_feedback(
+    place_names: List[str],
+    days: int,
+    total_cost_lkr: float,
+    budget_lkr: float,
+    accommodation_type: Optional[str],
+    group_size: int,
+) -> str:
+    """
+    Generates a short friendly summary of a completed itinerary.
+    Falls back to a static string if Gemini is unavailable.
+    """
+    pct = round((total_cost_lkr / budget_lkr) * 100) if budget_lkr > 0 else 0
+    fallback = (
+        f"Your {days}-day itinerary visits {', '.join(place_names)}. "
+        f"Total: LKR {total_cost_lkr:,.0f} ({pct}% of budget used)."
+    )
+
+    if not GEMINI_API_KEY:
+        return fallback
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    prompt = (
+        f"You are TravelLanka, a friendly Sri Lanka travel guide.\n"
+        f"A {days}-day itinerary was just generated for a group of {group_size}.\n"
+        f"Destinations in order: {', '.join(place_names)}\n"
+        f"Accommodation: {accommodation_type or 'standard'}\n"
+        f"Total cost: LKR {total_cost_lkr:,.0f} ({pct}% of the {budget_lkr:,.0f} LKR budget used)\n\n"
+        f"Write a 2–3 sentence friendly summary. Mention one highlight of the route "
+        f"and give one practical tip for the traveller. Keep it under 70 words."
+    )
+    try:
+        response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
+        text = (response.text or "").strip()
+        return text if text else fallback
+    except Exception:
+        return fallback
+
+
 def parse_conversational_modification(
     user_message: str,
     chat_history: List[Dict[str, str]],

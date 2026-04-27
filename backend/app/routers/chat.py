@@ -61,7 +61,7 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
     # Phase 1 & 2: Survey Data Collection (No itinerary exists yet)
     if not req.current_itinerary:
         try:
-            curr_prof_dict = req.user_profile.dict() if req.user_profile else {}
+            curr_prof_dict = req.user_profile.model_dump() if req.user_profile else {}
             extraction = extract_user_profile(history_dicts, curr_prof_dict)
             profile = extraction.profile
 

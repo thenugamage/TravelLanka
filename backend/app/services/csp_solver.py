@@ -1,39 +1,180 @@
-from typing import List, Dict, Any
-from app.models.attraction import Attraction
-from app.models.transport_edge import TransportEdge
+from __future__ import annotations
+
+from dataclasses import dataclass
+from typing import Dict, List, Optional, Set, Tuple
+
+from app.schemas.itinerary import BudgetViolationError, RoutingError
+
+MAX_TRAVEL_HOURS_PER_DAY = 5.5
+MIN_SURVIVAL_PER_DAY_PER_PERSON = 1500.0
 
 
-class CSPSolver:
-    def __init__(self, budget: float, days: int):
-        self.budget = budget
+@dataclass
+class TransportLeg:
+    from_id: int
+    to_id: int
+    transport_type: str
+    duration_hours: float
+    cost_lkr: float
+
+
+class ItineraryCPS:
+    """
+    Constraint Satisfaction Problem solver for multi-day Sri Lanka itinerary planning.
+
+    Variables  : D_1, D_2, ..., D_N  —  destination assigned to each travel day.
+    Domains    : D_1 = {start_id}  |  D_N = {end_id}  |  D_i ⊆ allowed_ids
+    Constraints:
+        C1 (Sequence) : a transport edge must exist between consecutive day assignments.
+        C2 (Time)     : every inter-destination leg must be ≤ MAX_TRAVEL_HOURS_PER_DAY.
+        C3 (Budget)   : cumulative hotel + transport costs ≤ fixed_budget_ceiling.
+
+    Algorithm : chronological backtracking.
+    Heuristic : candidates ordered by user-interest score (most-promising-first).
+    Self-loops : included so the solver can keep a traveller at the same destination
+                 for multiple consecutive days when the route or budget requires it.
+    """
+
+    def __init__(
+        self,
+        days: int,
+        budget_lkr: float,
+        group_size: int,
+        start_id: int,
+        end_id: int,
+        allowed_ids: Set[int],
+        edges: Dict[int, List[Tuple[int, str, float, float]]],
+        hotel_costs: Dict[int, float],
+        interest_scores: Dict[int, int],
+    ) -> None:
         self.days = days
-        self.total_cost = 0
-        self.solution = []
+        self.group_size = group_size
+        self.start_id = start_id
+        self.end_id = end_id
+        self.allowed_ids = allowed_ids
+        self.hotel_costs = hotel_costs
+        self.interest_scores = interest_scores
 
-    def budget_valid(self, cost: float) -> bool:
-        return (self.total_cost + cost) <= self.budget
+        # Add self-loop (stay) edges so consecutive days can map to the same
+        # destination without needing a transport hop.
+        self.edges: Dict[int, List[Tuple[int, str, float, float]]] = {}
+        for dest_id in allowed_ids:
+            dest_edges = list(edges.get(dest_id, []))
+            if not any(to == dest_id for to, *_ in dest_edges):
+                dest_edges.append((dest_id, "stay", 0.0, 0.0))
+            self.edges[dest_id] = dest_edges
 
-    def add_activity(self, attraction: Attraction):
-        if not self.budget_valid(attraction.average_cost):
-            return False
+        # C3 ceiling: only hotels + transport costs compete for this slice.
+        # The rest is guaranteed for food and activities.
+        survival_reserve = MIN_SURVIVAL_PER_DAY_PER_PERSON * days * group_size
+        self.fixed_budget_ceiling = budget_lkr - survival_reserve
 
-        self.total_cost += attraction.average_cost
-        self.solution.append(attraction)
-        return True
+    # ── Helpers ───────────────────────────────────────────────────────────────
 
-    def solve(self, attractions: List[Attraction]) -> Dict[str, Any]:
-        daily_limit = len(attractions) // self.days if self.days > 0 else 0
-        count = 0
+    def _hotel_cost(self, dest_id: int) -> float:
+        return self.hotel_costs.get(dest_id, 5000.0)
 
-        for attraction in attractions:
-            if count >= daily_limit * self.days:
-                break
+    def _neighbors(self, from_id: int) -> List[Tuple[int, str, float, float]]:
+        """
+        Edges from from_id satisfying C1 and C2, ordered by interest score.
+        Self-loop (stay) edges are placed last so movement is preferred.
+        """
+        candidates = [
+            (to_id, mode, hours, cost)
+            for to_id, mode, hours, cost in self.edges.get(from_id, [])
+            if to_id in self.allowed_ids and hours <= MAX_TRAVEL_HOURS_PER_DAY
+        ]
+        candidates.sort(
+            key=lambda c: (self.interest_scores.get(c[0], 0) if c[0] != from_id else -1),
+            reverse=True,
+        )
+        return candidates
 
-            if self.add_activity(attraction):
-                count += 1
+    # ── Public API ────────────────────────────────────────────────────────────
 
-        return {
-            "total_cost": self.total_cost,
-            "activities_selected": len(self.solution),
-            "itinerary": self.solution
-        }
+    def solve(self) -> Tuple[List[int], List[TransportLeg]]:
+        """
+        Returns (dest_id_sequence, transport_legs).
+        dest_id_sequence has exactly `days` entries.
+        transport_legs has one entry per inter-destination move (stays are omitted).
+
+        Raises BudgetViolationError or RoutingError when no valid assignment exists.
+        """
+        if self.fixed_budget_ceiling <= 0:
+            raise BudgetViolationError(
+                "Budget is too low to cover even basic survival costs for this trip duration."
+            )
+
+        # Single-day trip: stay at start regardless of end_id.
+        if self.days == 1:
+            h = self._hotel_cost(self.start_id)
+            if h > self.fixed_budget_ceiling:
+                raise BudgetViolationError(
+                    f"Accommodation at the starting destination costs {h:,.0f} LKR, "
+                    "which exceeds the available fixed budget."
+                )
+            return [self.start_id], []
+
+        assignment: List[int] = [self.start_id]
+        legs: List[TransportLeg] = []
+        initial_hotel = self._hotel_cost(self.start_id)
+
+        if self._backtrack(assignment, legs, initial_hotel):
+            return assignment, legs
+
+        raise RoutingError(
+            f"No valid {self.days}-day route found between the requested destinations "
+            "within the given budget and travel-time constraints. "
+            "Try increasing your budget or reducing the number of days."
+        )
+
+    # ── Backtracking ──────────────────────────────────────────────────────────
+
+    def _backtrack(
+        self,
+        assignment: List[int],
+        legs: List[TransportLeg],
+        cumulative_fixed: float,
+    ) -> bool:
+        current_day = len(assignment)  # number of days assigned so far
+
+        # Base case: all days assigned — valid only if we ended at end_id.
+        if current_day == self.days:
+            return assignment[-1] == self.end_id
+
+        current_id = assignment[-1]
+        steps_left = self.days - current_day  # hops still to assign
+        is_final_hop = steps_left == 1
+
+        for to_id, mode, hours, leg_cost in self._neighbors(current_id):
+            # C1/C2 already enforced by _neighbors.
+
+            # On the final hop we must land exactly on end_id.
+            if is_final_hop and to_id != self.end_id:
+                continue
+
+            hotel_cost = self._hotel_cost(to_id)
+            new_cumulative = cumulative_fixed + leg_cost + hotel_cost
+
+            # C3: hard budget constraint — prune this branch.
+            if new_cumulative > self.fixed_budget_ceiling:
+                continue
+
+            assignment.append(to_id)
+            legs.append(
+                TransportLeg(
+                    from_id=current_id,
+                    to_id=to_id,
+                    transport_type=mode,
+                    duration_hours=hours,
+                    cost_lkr=leg_cost,
+                )
+            )
+
+            if self._backtrack(assignment, legs, new_cumulative):
+                return True
+
+            assignment.pop()
+            legs.pop()
+
+        return False
