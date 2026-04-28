@@ -74,20 +74,29 @@ class ItineraryCPS:
     def _hotel_cost(self, dest_id: int) -> float:
         return self.hotel_costs.get(dest_id, 5000.0)
 
-    def _neighbors(self, from_id: int) -> List[Tuple[int, str, float, float]]:
+    def _neighbors(
+        self, from_id: int, visited: set[int]
+    ) -> List[Tuple[int, str, float, float]]:
         """
         Edges from from_id satisfying C1 and C2, ordered by interest score.
-        Self-loop (stay) edges are placed last so movement is preferred.
+        Already-visited destinations and self-loops are pushed to the back so
+        the solver explores new places before backtracking to revisits.
         """
         candidates = [
             (to_id, mode, hours, cost)
             for to_id, mode, hours, cost in self.edges.get(from_id, [])
             if to_id in self.allowed_ids and hours <= MAX_TRAVEL_HOURS_PER_DAY
         ]
-        candidates.sort(
-            key=lambda c: (self.interest_scores.get(c[0], 0) if c[0] != from_id else -1),
-            reverse=True,
-        )
+
+        def _score(c: tuple) -> tuple:
+            to_id = c[0]
+            if to_id == from_id:          # self-loop: lowest priority
+                return (0, -2, 0)
+            if to_id in visited:          # revisit: second-lowest
+                return (0, -1, self.interest_scores.get(to_id, 0))
+            return (1, self.interest_scores.get(to_id, 0), 0)  # new place: highest
+
+        candidates.sort(key=_score, reverse=True)
         return candidates
 
     # ── Public API ────────────────────────────────────────────────────────────
@@ -145,8 +154,9 @@ class ItineraryCPS:
         current_id = assignment[-1]
         steps_left = self.days - current_day  # hops still to assign
         is_final_hop = steps_left == 1
+        visited = set(assignment)
 
-        for to_id, mode, hours, leg_cost in self._neighbors(current_id):
+        for to_id, mode, hours, leg_cost in self._neighbors(current_id, visited):
             # C1/C2 already enforced by _neighbors.
 
             # On the final hop we must land exactly on end_id.

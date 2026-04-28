@@ -146,6 +146,7 @@ class _ChatScreenState extends State<ChatScreen>
       body: Column(
         children: [
           Expanded(child: _buildMessageList()),
+          _buildSuggestionChips(),
           _buildInputBar(),
         ],
       ),
@@ -382,6 +383,77 @@ class _ChatScreenState extends State<ChatScreen>
           ),
         );
       },
+    );
+  }
+
+  // ── Suggestion chips ──────────────────────────────────────────────────────
+
+  List<String> get _suggestions {
+    if (_currentItinerary != null) {
+      return [
+        'Change to budget hotels',
+        'Change to luxury hotels',
+        'Add more nature activities',
+        'Add more beach activities',
+        'Increase my budget',
+        'Make it shorter',
+      ];
+    }
+    if (_messages.length <= 2) {
+      return [
+        '3 days in Kandy & Ella',
+        '5 days beach trip',
+        'Week-long cultural tour',
+        'Budget backpacker trip',
+      ];
+    }
+    return [
+      'Colombo',
+      'Kandy',
+      'Ella',
+      'Galle',
+      'Mirissa',
+      'Sigiriya',
+    ];
+  }
+
+  Widget _buildSuggestionChips() {
+    final chips = _suggestions;
+    if (chips.isEmpty || _isLoading) return const SizedBox.shrink();
+    return SizedBox(
+      height: 38,
+      child: ListView.builder(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
+        itemCount: chips.length,
+        itemBuilder: (_, i) {
+          return GestureDetector(
+            onTap: () {
+              _inputController.text = chips[i];
+              _sendMessage();
+            },
+            child: Container(
+              margin: const EdgeInsets.only(right: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.10),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: const Color(0xFF2176FF).withValues(alpha: 0.35),
+                ),
+              ),
+              child: Text(
+                chips[i],
+                style: const TextStyle(
+                  color: Color(0xFF33A1FD),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 

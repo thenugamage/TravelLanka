@@ -18,6 +18,7 @@ def load_transport_graph(db: Session, allowed_ids: Set[int]) -> Adj:
             SELECT from_destination_id, to_destination_id, transport_type, duration_hours, cost_lkr
             FROM transport_edges
             WHERE from_destination_id = ANY(:ids) AND to_destination_id = ANY(:ids)
+            ORDER BY from_destination_id, cost_lkr ASC
             """
         ),
         {"ids": list(allowed_ids)},
