@@ -131,6 +131,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
     return {
       'days': days ?? [],
+      'legs': raw['legs'] ?? [],
       'total_cost_lkr': raw['total_cost_lkr'],
       'remaining_budget_lkr': raw['remaining_budget_lkr'],
       'cost_breakdown': breakdown == null ? null : {

@@ -12,15 +12,28 @@ class _ItineraryCardState extends State<ItineraryCard> {
   int _selectedDay = 0;
   bool _showBreakdown = false;
 
+  // Build a lookup: (fromBase, toBase) → ItineraryLeg map
+  Map<String, Map<String, dynamic>> _buildLegLookup(List legs) {
+    final lookup = <String, Map<String, dynamic>>{};
+    for (final leg in legs) {
+      final l = leg as Map<String, dynamic>;
+      final key = '${l['from_place']}|${l['to_place']}';
+      lookup[key] = l;
+    }
+    return lookup;
+  }
+
   @override
   Widget build(BuildContext context) {
     final days = widget.data['days'] as List? ?? [];
+    final legs = widget.data['legs'] as List? ?? [];
     final totalCost = (widget.data['total_cost_lkr'] as num?)?.toDouble() ?? 0;
     final remaining = (widget.data['remaining_budget_lkr'] as num?)?.toDouble() ?? 0;
     final budget = totalCost + remaining;
     final breakdown = widget.data['cost_breakdown'] as Map<String, dynamic>?;
     final feedback = widget.data['feedback'] as String?;
     final isOver = remaining < 0;
+    final legLookup = _buildLegLookup(legs);
 
     return Container(
       decoration: BoxDecoration(
@@ -39,7 +52,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
           _buildHeader(totalCost, budget, remaining, isOver, days.length),
           if (days.isNotEmpty) ...[
             _buildDayTabs(days),
-            _buildDayContent(days),
+            _buildDayContent(days, legLookup),
           ],
           if (breakdown != null) _buildCostBreakdown(breakdown),
           if (feedback != null && feedback.isNotEmpty) _buildFeedback(feedback),
@@ -192,7 +205,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
   // ── Day content ───────────────────────────────────────────────────────────
 
-  Widget _buildDayContent(List days) {
+  Widget _buildDayContent(List days, Map<String, Map<String, dynamic>> legLookup) {
     final day = days[_selectedDay] as Map<String, dynamic>;
     final base = day['base'] as String? ?? '';
     final hotel = day['hotel'] as Map<String, dynamic>?;
@@ -201,11 +214,22 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final evening = day['evening'] as String? ?? '';
     final dayCost = (day['day_cost_lkr'] as num?)?.toDouble() ?? 0;
 
+    // Find the incoming travel leg for this day (from previous day's base)
+    Map<String, dynamic>? incomingLeg;
+    if (_selectedDay > 0) {
+      final prevBase = (days[_selectedDay - 1] as Map<String, dynamic>)['base'] as String? ?? '';
+      incomingLeg = legLookup['$prevBase|$base'];
+    }
+
     return Padding(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
+          if (incomingLeg != null) ...[
+            _buildTravelLeg(incomingLeg),
+            const SizedBox(height: 8),
+          ],
           Row(
             children: [
               const Icon(Icons.location_on, color: Color(0xFF33A1FD), size: 15),
@@ -265,6 +289,54 @@ class _ItineraryCardState extends State<ItineraryCard> {
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _buildTravelLeg(Map<String, dynamic> leg) {
+    final from = leg['from_place'] as String? ?? '';
+    final to = leg['to_place'] as String? ?? '';
+    final type = (leg['transport_type'] as String? ?? 'bus').toLowerCase();
+    final hours = (leg['duration_hours'] as num?)?.toDouble() ?? 0;
+    final cost = (leg['cost_lkr'] as num?)?.toDouble() ?? 0;
+
+    final icon = type.contains('train')
+        ? Icons.train_outlined
+        : type.contains('tuk')
+            ? Icons.electric_rickshaw_outlined
+            : Icons.directions_bus_outlined;
+
+    final mins = (hours * 60).round();
+    final durLabel = mins < 60 ? '${mins}min' : '${hours.toStringAsFixed(1)}h';
+
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      decoration: BoxDecoration(
+        color: const Color(0xFF0E1320),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(
+            color: const Color(0xFF33A1FD).withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        children: [
+          Icon(icon, color: const Color(0xFF33A1FD), size: 14),
+          const SizedBox(width: 6),
+          Expanded(
+            child: Text(
+              '$from → $to',
+              style: const TextStyle(
+                  color: Color(0xFFCCCCCC),
+                  fontSize: 11,
+                  fontWeight: FontWeight.w600),
+              overflow: TextOverflow.ellipsis,
+            ),
+          ),
+          const SizedBox(width: 6),
+          Text(
+            '$durLabel  •  LKR ${_fmt(cost)}',
+            style: const TextStyle(color: Color(0xFF888888), fontSize: 10),
+          ),
         ],
       ),
     );

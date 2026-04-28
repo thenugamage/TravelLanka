@@ -145,11 +145,15 @@ def _select_hotel(
 
 
 def _select_attractions(
-    db: Session, dest_id: int, interests: List[str], count: int = 4
+    db: Session, dest_id: int, interests: List[str], count: int = 4,
+    used_ids: Optional[Set[int]] = None,
 ) -> List[AttractionItem]:
     atts = db.query(Attraction).filter(Attraction.destination_id == dest_id).all()
     if not atts:
         return []
+
+    if used_ids:
+        atts = [a for a in atts if a.id not in used_ids]
 
     def score(a: Attraction) -> float:
         cat = (a.category or "").lower()
@@ -360,11 +364,14 @@ def recalculate_itinerary(
 
     # 9. Build per-day plans
     day_plans: List[ItineraryDay] = []
+    used_att_ids: dict[int, set[int]] = {}  # dest_id → set of already-shown attraction IDs
     for day_num, dest_id in enumerate(dest_ids, start=1):
         dest = id_to_dest.get(dest_id)
         hotel = _select_hotel(db, dest_id, req.accommodation_type, dest.name if dest else None, stayeasy_cache) if dest else None
         hotel_today = hotel_costs.get(dest_id, 5000.0)
-        all_atts = _select_attractions(db, dest_id, req.interests) if dest else []
+        already_used = used_att_ids.get(dest_id, set())
+        all_atts = _select_attractions(db, dest_id, req.interests, used_ids=already_used) if dest else []
+        used_att_ids.setdefault(dest_id, set()).update(a.id for a in all_atts)
         day_plans.append(
             ItineraryDay(
                 day=day_num,

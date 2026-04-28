@@ -3,10 +3,12 @@ from sqlalchemy.orm import Session
 from app.core.db import get_db
 
 from app.schemas.itinerary import (
-    GenerateItineraryRequest, 
+    GenerateItineraryRequest,
     GenerateItineraryTextRequest,
     RecalculateItineraryRequest,
-    GenerateItineraryResponse
+    GenerateItineraryResponse,
+    BudgetViolationError,
+    RoutingError,
 )
 from app.schemas.itinerary_store import SavedItinerarySummary, SavedItineraryDetail
 from app.services.itinerary_service import generate_itinerary, recalculate_itinerary, parse_itinerary_text
@@ -15,21 +17,30 @@ from app.services.itinerary_store_service import save_itinerary, list_saved_itin
 router = APIRouter(prefix="/itinerary", tags=["Itinerary"])
 
 
+def _run_generation(db, recalc_req):
+    try:
+        return generate_itinerary(db, recalc_req)
+    except (RoutingError, BudgetViolationError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
+
+
 @router.post("/generate", response_model=GenerateItineraryResponse)
 def generate(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
-    # Convert standard request to a recalculate request with zero locks
     recalc_req = RecalculateItineraryRequest(
         **req.model_dump(),
         locked_destinations={},
         locked_hotels={}
     )
-    return generate_itinerary(db, recalc_req)
+    return _run_generation(db, recalc_req)
 
 
 @router.post("/recalculate", response_model=GenerateItineraryResponse)
 def recalculate(req: RecalculateItineraryRequest, db: Session = Depends(get_db)):
     """The AI-powered adaptive endpoint. Resolves new constraints and provides feedback."""
-    return recalculate_itinerary(db, req)
+    try:
+        return recalculate_itinerary(db, req)
+    except (RoutingError, BudgetViolationError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
 
 @router.post("/generate-text", response_model=GenerateItineraryResponse)
@@ -44,7 +55,7 @@ def generate_text(req: GenerateItineraryTextRequest, db: Session = Depends(get_d
         locked_destinations={},
         locked_hotels={}
     )
-    return generate_itinerary(db, recalc_req)
+    return _run_generation(db, recalc_req)
 
 
 @router.post("/generate-save", response_model=SavedItineraryDetail)
