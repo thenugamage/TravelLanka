@@ -1,0 +1,46 @@
+{% extends "base.html" %}
+{% block title %}Hotels — TravelLanka Admin{% endblock %}
+{% block page_title %}Hotels{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <span class="text-muted small">{{ items|length }} hotels</span>
+  <a href="/admin/hotels/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Hotel</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr><th>ID</th><th>Name</th><th>Destination</th><th>Price/Night</th><th>Rating</th><th>Tier</th><th></th></tr>
+      </thead>
+      <tbody>
+        {% for h in items %}
+        <tr>
+          <td class="text-muted small">{{ h.id }}</td>
+          <td class="fw-semibold">{{ h.name }}</td>
+          <td><span class="badge bg-secondary">{{ h.destination.name }}</span></td>
+          <td>{% if h.price_per_night_lkr %}LKR {{ "{:,.0f}".format(h.price_per_night_lkr) }}{% else %}—{% endif %}</td>
+          <td>{% if h.rating %}⭐ {{ "%.1f"|format(h.rating) }}{% else %}—{% endif %}</td>
+          <td>
+            {% if h.price_level == 1 %}<span class="badge bg-success">Budget</span>
+            {% elif h.price_level == 2 %}<span class="badge bg-info text-dark">Mid-range</span>
+            {% elif h.price_level == 3 or h.price_level == 4 %}<span class="badge bg-warning text-dark">Luxury</span>
+            {% else %}—{% endif %}
+          </td>
+          <td>
+            <div class="d-flex gap-1">
+              <a href="/admin/hotels/{{ h.id }}/edit" class="btn btn-sm btn-outline-secondary py-0 px-2">Edit</a>
+              <form method="post" action="/admin/hotels/{{ h.id }}/delete" onsubmit="return confirm('Delete {{ h.name }}?')">
+                <button class="btn btn-sm btn-outline-danger py-0 px-2">Del</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+{% endblock %}

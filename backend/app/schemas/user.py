@@ -25,8 +25,15 @@ class UserOut(BaseModel):
     email: EmailStr
     full_name: Optional[str] = None
     is_active: bool
+    oauth_provider: Optional[str] = None
 
     model_config = {"from_attributes": True}
+
+
+class UpdateProfileRequest(BaseModel):
+    full_name: Optional[str] = None
+    current_password: Optional[str] = None
+    new_password: Optional[str] = Field(None, min_length=8)
 
 
 # --- Token Schemas ---

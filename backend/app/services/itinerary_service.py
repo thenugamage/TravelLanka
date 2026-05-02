@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.core.config import GOOGLE_MAP_BACKEND_KEY
 from app.services.stayeasy_client import StayEasyCache, fetch_all_hotels, pick_best
-from app.core.mvp import MVP_DESTINATION_IDS
+from app.core.mvp import get_mvp_ids
 from app.models.attraction import Attraction
 from app.models.destination import Destination
 from app.models.hotel import Hotel
@@ -32,6 +32,64 @@ logger = logging.getLogger(__name__)
 
 MAX_TRAVEL_HOURS_PER_DAY = 5.5
 MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR = 1500.0
+
+# ── Transport pricing by mode ─────────────────────────────────────────────────
+# Realistic Sri Lanka rates (LKR per km)
+_TRANSPORT_RATE: Dict[str, float] = {
+    "bus":              12.0,   # intercity express bus
+    "train":             8.0,   # railway (cheapest, limited routes)
+    "tuk":              65.0,   # tuk-tuk (short local hops)
+    "tuk_tuk":          65.0,
+    "ridehail":         55.0,   # PickMe / Uber
+    "private":          45.0,   # private car (fuel + wear: ~340 LKR/L petrol, 12 km/L ≈ 28 + 17 LKR/km)
+    "private transfer": 40.0,   # hired van/car transfer
+}
+_TRANSPORT_MIN: Dict[str, float] = {
+    "bus":              150.0,
+    "train":            100.0,
+    "tuk":              200.0,
+    "tuk_tuk":          200.0,
+    "ridehail":         350.0,
+    "private":          600.0,
+    "private transfer": 800.0,
+}
+
+# Fuel price constants (Lanka IOC / CPC petrol 92 octane, updated periodically)
+FUEL_PRICE_LKR_PER_LITRE: float = 317.0   # Petrol 92 – update when price changes
+FUEL_EFFICIENCY_KM_PER_LITRE: float = 12.0  # Average car economy
+
+_PRIVATE_KEYWORDS = {"private", "car", "van", "vehicle", "own", "hire", "rental"}
+
+# Vehicle rental daily rates (LKR/day), including driver where noted
+_RENTAL_OPTIONS = [
+    {"vehicle_type": "Car (with driver)",    "price_per_day_lkr": 9000.0,  "notes": "AC sedan, driver included, fuel extra"},
+    {"vehicle_type": "Van / Minibus",        "price_per_day_lkr": 14000.0, "notes": "Seats 8-12, driver included, fuel extra"},
+    {"vehicle_type": "Scooter (self-drive)", "price_per_day_lkr": 2500.0,  "notes": "125cc, valid licence required, fuel extra"},
+    {"vehicle_type": "Tuk-tuk (hired)",      "price_per_day_lkr": 4500.0,  "notes": "Driver included, ideal for short trips"},
+]
+
+
+def _is_private_vehicle(transport_preferences: List[str]) -> bool:
+    """Returns True if the user's preference implies a private/hired vehicle."""
+    joined = " ".join(transport_preferences).lower()
+    return any(k in joined for k in _PRIVATE_KEYWORDS)
+
+
+def _fuel_cost(dist_km: float) -> float:
+    """Calculates petrol cost for a given distance using current fuel price."""
+    litres = dist_km / FUEL_EFFICIENCY_KM_PER_LITRE
+    return round(litres * FUEL_PRICE_LKR_PER_LITRE, 2)
+
+
+def _transport_cost_by_mode(mode: str, dist_km: float) -> float:
+    """Returns realistic LKR cost for the given transport mode and distance."""
+    key = mode.lower().strip()
+    if key == "private":
+        # Use actual fuel formula instead of a flat rate
+        return max(_fuel_cost(dist_km), _TRANSPORT_MIN["private"])
+    rate = _TRANSPORT_RATE.get(key, 15.0)
+    minimum = _TRANSPORT_MIN.get(key, 150.0)
+    return max(dist_km * rate, minimum)
 
 
 # ── Destination lookup ────────────────────────────────────────────────────────
@@ -270,7 +328,7 @@ def _generate_feedback(
 def recalculate_itinerary(
     db: Session, req: RecalculateItineraryRequest
 ) -> GenerateItineraryResponse:
-    allowed_ids = MVP_DESTINATION_IDS
+    allowed_ids = get_mvp_ids(db)
 
     # 1. Resolve start / end destinations
     start_obj = _get_mvp_destination(db, req.start_location, allowed_ids)
@@ -298,9 +356,12 @@ def recalculate_itinerary(
         if est_hours > MAX_TRAVEL_HOURS_PER_DAY * 3:
             raise RoutingError(
                 f"No feasible route from {start_obj.name} to {end_obj.name}. "
-                f"The estimated driving time alone is ~{est_hours:.0f} h."
+                f"The estimated driving time alone is ~{est_hours:.0f} h. "
+                "Tip: You can use PickMe (pickme.lk) or Uber for flexible private transfers — "
+                "ideal when public transport doesn't cover the route directly."
             )
-        est_cost = max(dist_km * 120.0, 1500.0)
+        # Use realistic private-transfer pricing instead of a flat rate
+        est_cost = _transport_cost_by_mode("private transfer", dist_km)
         edges[start_obj.id].append(
             (end_obj.id, "private transfer", est_hours, est_cost)
         )
@@ -322,10 +383,31 @@ def recalculate_itinerary(
     hotel_costs = _load_hotel_costs(db, allowed_ids, req.accommodation_type, id_to_name, stayeasy_cache)
     interest_scores = _load_interest_scores(db, allowed_ids, req.interests)
 
+    # ── Phase 1 Fix: already_at_start ─────────────────────────────────────────
+    # If the user is already at the starting location, they don't need a hotel
+    # on Day 1 there. Zero out the start hotel cost so the CSP budgets correctly.
+    already_at_start = bool(getattr(req, "already_at_start", False))
+    if already_at_start:
+        hotel_costs[start_obj.id] = 0.0
+
+    # ── Phase 1 Fix: return trip pre-estimation ────────────────────────────────
+    # Pre-estimate the return journey cost so the CSP doesn't over-spend.
+    include_return = getattr(req, "return_to_start", True) is not False
+    return_cost_estimate = 0.0
+    if include_return and start_obj.id != end_obj.id:
+        _, return_dist_km = _get_driving_info(
+            end_obj.lat, end_obj.lng, start_obj.lat, start_obj.lng
+        )
+        # Default return transport: bus (cheapest option)
+        return_cost_estimate = _transport_cost_by_mode("bus", return_dist_km)
+
+    # Effective budget for the CSP = total budget minus reserved return cost
+    effective_budget = req.budget_lkr - return_cost_estimate
+
     # 7. Run the Constraint Satisfaction solver
     csp = ItineraryCPS(
         days=req.days,
-        budget_lkr=req.budget_lkr,
+        budget_lkr=effective_budget,
         group_size=req.group_size,
         start_id=start_obj.id,
         end_id=end_obj.id,
@@ -343,7 +425,7 @@ def recalculate_itinerary(
     total_hotel_cost = sum(hotel_costs.get(did, 5000.0) for did in dest_ids)
     fixed_expenses = transport_cost + total_hotel_cost
 
-    available_for_living = req.budget_lkr - fixed_expenses
+    available_for_living = effective_budget - fixed_expenses
     absolute_survival = (
         MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR * req.days * req.group_size
     )
@@ -354,7 +436,8 @@ def recalculate_itinerary(
             f"({transport_cost:,.0f} LKR), only "
             f"{max(available_for_living, 0):,.0f} LKR remains — less than the "
             f"minimum {absolute_survival:,.0f} LKR needed for food and activities "
-            f"over {req.days} days."
+            f"over {req.days} days. "
+            "Try increasing your budget or reducing the number of days."
         )
 
     food_total = available_for_living * 0.6
@@ -362,13 +445,31 @@ def recalculate_itinerary(
     food_per_day = food_total / req.days
     act_per_day = activities_total / req.days
 
-    # 9. Build per-day plans
+    # 9. Build transport legs for the response (skip "stay" legs) — needed before day plans
+    legs_out: List[ItineraryLeg] = [
+        ItineraryLeg(
+            from_place=(id_to_dest[leg.from_id].name if leg.from_id in id_to_dest else str(leg.from_id)),
+            to_place=(id_to_dest[leg.to_id].name if leg.to_id in id_to_dest else str(leg.to_id)),
+            transport_type=leg.transport_type,
+            duration_hours=leg.duration_hours,
+            cost_lkr=leg.cost_lkr,
+        )
+        for leg in csp_legs
+        if leg.transport_type != "stay"
+    ]
+
+    # 10. Build per-day plans
     day_plans: List[ItineraryDay] = []
-    used_att_ids: dict[int, set[int]] = {}  # dest_id → set of already-shown attraction IDs
+    used_att_ids: dict[int, set[int]] = {}
     for day_num, dest_id in enumerate(dest_ids, start=1):
         dest = id_to_dest.get(dest_id)
-        hotel = _select_hotel(db, dest_id, req.accommodation_type, dest.name if dest else None, stayeasy_cache) if dest else None
-        hotel_today = hotel_costs.get(dest_id, 5000.0)
+        # Skip hotel on Day 1 if user is already at the starting location
+        if day_num == 1 and already_at_start:
+            hotel = None
+            hotel_today = 0.0
+        else:
+            hotel = _select_hotel(db, dest_id, req.accommodation_type, dest.name if dest else None, stayeasy_cache) if dest else None
+            hotel_today = hotel_costs.get(dest_id, 5000.0)
         already_used = used_att_ids.get(dest_id, set())
         all_atts = _select_attractions(db, dest_id, req.interests, used_ids=already_used) if dest else []
         used_att_ids.setdefault(dest_id, set()).update(a.id for a in all_atts)
@@ -386,29 +487,57 @@ def recalculate_itinerary(
             )
         )
 
-    # 10. Build transport legs for the response (skip "stay" legs)
-    legs_out: List[ItineraryLeg] = [
-        ItineraryLeg(
-            from_place=(id_to_dest[leg.from_id].name if leg.from_id in id_to_dest else str(leg.from_id)),
-            to_place=(id_to_dest[leg.to_id].name if leg.to_id in id_to_dest else str(leg.to_id)),
-            transport_type=leg.transport_type,
-            duration_hours=leg.duration_hours,
-            cost_lkr=leg.cost_lkr,
+    # 11. Phase 1 Fix: Return trip leg
+    return_leg: Optional[ItineraryLeg] = None
+    actual_return_cost = 0.0
+    if include_return and start_obj.id != end_obj.id:
+        return_hours, return_dist = _get_driving_info(
+            end_obj.lat, end_obj.lng, start_obj.lat, start_obj.lng
         )
-        for leg in csp_legs
-        if leg.transport_type != "stay"
-    ]
+        # Determine best return mode from transport preferences
+        prefs = [p.lower() for p in (getattr(req, "transport_preferences", None) or [])]
+        if any("train" in p for p in prefs):
+            return_mode = "train"
+        elif any("private" in p or "car" in p for p in prefs):
+            return_mode = "private"
+        else:
+            return_mode = "bus"
+        actual_return_cost = _transport_cost_by_mode(return_mode, return_dist)
+        return_leg = ItineraryLeg(
+            from_place=end_obj.name,
+            to_place=start_obj.name,
+            transport_type=return_mode,
+            duration_hours=return_hours,
+            cost_lkr=actual_return_cost,
+        )
 
-    final_total = fixed_expenses + available_for_living
+    # ── Phase 1 Fix: private vehicle fuel cost ────────────────────────────────
+    use_private = _is_private_vehicle(getattr(req, "transport_preferences", None) or [])
+    total_route_km = 0.0
+    if use_private:
+        # Sum all leg distances (estimate via stored duration × assumed speed if dist not stored)
+        for leg in csp_legs:
+            if leg.transport_type != "stay":
+                # Estimate km from duration (avg private speed 60 km/h)
+                total_route_km += leg.duration_hours * 60.0
+        if include_return and actual_return_cost > 0:
+            _, return_km = _get_driving_info(end_obj.lat, end_obj.lng, start_obj.lat, start_obj.lng)
+            total_route_km += return_km
+    fuel_cost_total = _fuel_cost(total_route_km) if use_private else 0.0
+
+    final_total = fixed_expenses + available_for_living + actual_return_cost + fuel_cost_total
+
     breakdown = CostBreakdown(
         hotel_lkr=total_hotel_cost,
         food_lkr=food_total,
         activities_lkr=activities_total,
         transport_lkr=transport_cost,
+        return_transport_lkr=actual_return_cost,
+        fuel_cost_lkr=fuel_cost_total,
         total_lkr=final_total,
     )
 
-    # 11. Generate Gemini feedback summary
+    # 12. Generate Gemini feedback summary
     place_names = [
         id_to_dest[did].name for did in dict.fromkeys(dest_ids) if did in id_to_dest
     ]
@@ -417,11 +546,73 @@ def recalculate_itinerary(
         req.accommodation_type, req.group_size,
     )
 
+    # 13. Phase 2: Generate step-by-step guidance, food tips, and time schedules (non-blocking)
+    try:
+        from app.services.llm_prompt_parser import (
+            generate_trip_guidance, generate_food_tips, generate_daily_schedules
+        )
+        from app.schemas.itinerary import TimeSlot
+
+        legs_dicts = [l.model_dump() for l in legs_out]
+        days_dicts = [
+            {
+                "base": dp.base,
+                "hotel": dp.hotel.model_dump() if dp.hotel else None,
+                "morning": [a.model_dump() for a in dp.morning],
+                "afternoon": [a.model_dump() for a in dp.afternoon],
+            }
+            for dp in day_plans
+        ]
+        guidances = generate_trip_guidance(
+            days_dicts, legs_dicts, start_obj.name, already_at_start,
+            getattr(req, "transport_preferences", None) or [],
+        )
+        # Food tips per unique destination
+        unique_dest_names = list(dict.fromkeys(
+            id_to_dest[did].name for did in dest_ids if did in id_to_dest
+        ))
+        food_tip_list = generate_food_tips(unique_dest_names, req.budget_lkr, req.group_size)
+        dest_food_map = dict(zip(unique_dest_names, food_tip_list))
+
+        # Time schedules
+        schedules = generate_daily_schedules(days_dicts, legs_dicts, already_at_start)
+
+        for i, dp in enumerate(day_plans):
+            dp.guidance = guidances[i] if i < len(guidances) else None
+            dp.food_tips = dest_food_map.get(dp.base)
+            raw_slots = schedules[i] if i < len(schedules) else []
+            if raw_slots:
+                dp.schedule = [
+                    TimeSlot(
+                        time=s.get("time", ""),
+                        activity=s.get("activity", ""),
+                        duration=s.get("duration", ""),
+                        notes=s.get("notes"),
+                    )
+                    for s in raw_slots if isinstance(s, dict)
+                ]
+    except Exception:
+        logger.warning("Guidance/food tips/schedule generation failed — skipping", exc_info=True)
+
+    # Build rental options (always shown so users can consider private vehicle)
+    from app.schemas.itinerary import RentalOption
+    rental_options = [
+        RentalOption(
+            vehicle_type=r["vehicle_type"],
+            price_per_day_lkr=r["price_per_day_lkr"],
+            total_lkr=round(r["price_per_day_lkr"] * req.days, 2),
+            notes=r["notes"],
+        )
+        for r in _RENTAL_OPTIONS
+    ]
+
     return GenerateItineraryResponse(
         total_cost_lkr=final_total,
         remaining_budget_lkr=req.budget_lkr - final_total,
         cost_breakdown=breakdown,
         legs=legs_out,
+        return_leg=return_leg,
+        rental_options=rental_options,
         days=day_plans,
         feedback=feedback,
     )

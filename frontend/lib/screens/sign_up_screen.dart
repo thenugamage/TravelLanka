@@ -4,7 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
-import 'verification_screen.dart';
+import 'sign_in_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -63,9 +63,16 @@ class _SignUpScreenState extends State<SignUpScreen> {
         fullName: fullName,
       );
       if (!mounted) return;
-      Navigator.push(
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Account created! Please sign in.'),
+          backgroundColor: Color(0xFF40C9A2),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
+      Navigator.pushReplacement(
         context,
-        MaterialPageRoute(builder: (_) => VerificationScreen(email: email)),
+        MaterialPageRoute(builder: (_) => const SignInScreen()),
       );
     } on ApiException catch (e) {
       if (!mounted) return;

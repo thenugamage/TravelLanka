@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../widgets/itinerary_card.dart';
 
 class SavedTripsScreen extends StatefulWidget {
@@ -23,7 +24,8 @@ class _SavedTripsScreenState extends State<SavedTripsScreen> {
   Future<void> _load() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final raw = await ApiService.getSavedItineraries();
+      final token = await AuthService.getToken();
+      final raw = await ApiService.getSavedItineraries(token: token);
       if (mounted) {
         setState(() {
           _trips = raw.cast<Map<String, dynamic>>();
@@ -316,7 +318,8 @@ class _SavedTripDetailScreenState extends State<_SavedTripDetailScreen> {
   Future<void> _load() async {
     setState(() { _isLoading = true; _error = null; });
     try {
-      final raw = await ApiService.getSavedItinerary(widget.id);
+      final token = await AuthService.getToken();
+      final raw = await ApiService.getSavedItinerary(widget.id, token: token);
       if (mounted) {
         setState(() {
           _detail = _normalise(raw);
@@ -336,6 +339,7 @@ class _SavedTripDetailScreenState extends State<_SavedTripDetailScreen> {
     final breakdown = raw['cost_breakdown'] as Map<String, dynamic>?;
     return {
       'days': daysPlan ?? [],
+      'legs': raw['legs'] ?? [],
       'total_cost_lkr': raw['total_cost_lkr'],
       'remaining_budget_lkr': raw['remaining_budget_lkr'],
       'cost_breakdown': breakdown,

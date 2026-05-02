@@ -1,0 +1,55 @@
+{% extends "base.html" %}
+{% block title %}{% if item %}Edit{% else %}New{% endif %} Event — TravelLanka Admin{% endblock %}
+{% block page_title %}{% if item %}Edit Event: {{ item.name }}{% else %}New Event{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm" style="max-width:600px">
+  <div class="card-body">
+    <form method="post" action="{% if item %}/admin/events/{{ item.id }}/update{% else %}/admin/events/create{% endif %}">
+      <div class="row g-3">
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Event Name *</label>
+          <input type="text" name="name" class="form-control" required value="{{ item.name if item else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Type</label>
+          <select name="event_type" class="form-select">
+            {% for t in ["festival","cultural","religious","sport","music","food","nature","public_holiday"] %}
+            <option value="{{ t }}" {% if item and item.event_type == t %}selected{% endif %}>{{ t|title }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Destination <span class="text-muted">(leave blank for island-wide)</span></label>
+          <select name="destination_id" class="form-select">
+            <option value="">— Island-wide —</option>
+            {% for d in destinations %}
+            <option value="{{ d.id }}" {% if item and item.destination_id == d.id %}selected{% endif %}>{{ d.name }}</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Start Date</label>
+          <input type="date" name="start_date" class="form-control" value="{{ item.start_date.isoformat() if item and item.start_date else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">End Date</label>
+          <input type="date" name="end_date" class="form-control" value="{{ item.end_date.isoformat() if item and item.end_date else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Crowd Level (1–5)</label>
+          <input type="number" min="1" max="5" name="expected_crowd_level" class="form-control" value="{{ item.expected_crowd_level if item and item.expected_crowd_level else '' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Notes</label>
+          <textarea name="notes" class="form-control" rows="3">{{ item.notes if item and item.notes else '' }}</textarea>
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">{% if item %}Save Changes{% else %}Create{% endif %}</button>
+        <a href="/admin/events" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

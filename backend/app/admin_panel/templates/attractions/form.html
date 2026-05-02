@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}{% if item %}Edit{% else %}New{% endif %} Attraction — TravelLanka Admin{% endblock %}
+{% block page_title %}{% if item %}Edit Attraction: {{ item.name }}{% else %}New Attraction{% endif %}{% endblock %}
+
+{% block content %}
+<div class="card shadow-sm" style="max-width:640px">
+  <div class="card-body">
+    <form method="post" action="{% if item %}/admin/attractions/{{ item.id }}/update{% else %}/admin/attractions/create{% endif %}">
+      <div class="row g-3">
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Destination *</label>
+          <select name="destination_id" class="form-select" required>
+            {% for d in destinations %}
+            <option value="{{ d.id }}" {% if item and item.destination_id == d.id %}selected{% endif %}>{{ d.name }} ({{ d.region }})</option>
+            {% endfor %}
+          </select>
+        </div>
+        <div class="col-md-8">
+          <label class="form-label small fw-semibold">Attraction Name *</label>
+          <input type="text" name="name" class="form-control" required value="{{ item.name if item else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Category</label>
+          <input type="text" name="category" class="form-control" placeholder="culture,nature" value="{{ item.category if item and item.category else '' }}">
+        </div>
+        <div class="col-12">
+          <label class="form-label small fw-semibold">Description</label>
+          <textarea name="description" class="form-control" rows="2">{{ item.description if item and item.description else '' }}</textarea>
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Entry Fee (LKR)</label>
+          <input type="number" step="0.01" name="entry_fee_lkr" class="form-control" value="{{ item.entry_fee_lkr if item and item.entry_fee_lkr else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Avg Visit (min)</label>
+          <input type="number" name="avg_visit_minutes" class="form-control" value="{{ item.avg_visit_minutes if item and item.avg_visit_minutes else '' }}">
+        </div>
+        <div class="col-md-4">
+          <label class="form-label small fw-semibold">Rating (0–5)</label>
+          <input type="number" step="0.1" min="0" max="5" name="rating" class="form-control" value="{{ item.rating if item and item.rating else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Latitude</label>
+          <input type="number" step="any" name="lat" class="form-control" value="{{ item.lat if item and item.lat else '' }}">
+        </div>
+        <div class="col-md-6">
+          <label class="form-label small fw-semibold">Longitude</label>
+          <input type="number" step="any" name="lng" class="form-control" value="{{ item.lng if item and item.lng else '' }}">
+        </div>
+      </div>
+      <div class="d-flex gap-2 mt-4">
+        <button type="submit" class="btn btn-primary">{% if item %}Save Changes{% else %}Create{% endif %}</button>
+        <a href="/admin/attractions" class="btn btn-outline-secondary">Cancel</a>
+      </div>
+    </form>
+  </div>
+</div>
+{% endblock %}

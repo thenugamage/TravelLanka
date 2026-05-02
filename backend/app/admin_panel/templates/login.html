@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>TravelLanka Admin — Login</title>
+  <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet">
+  <style>
+    body { background: #0e1320; min-height: 100vh; display: flex; align-items: center; justify-content: center; }
+    .login-card { background: #1a2035; border: 1px solid #2d3748; border-radius: 16px; padding: 2.5rem; width: 100%; max-width: 380px; }
+    .brand { color: #33a1fd; font-size: 1.4rem; font-weight: 700; }
+    label { color: #9aa5c4; }
+    .form-control { background: #0e1320; border-color: #2d3748; color: #fff; }
+    .form-control:focus { background: #0e1320; border-color: #33a1fd; color: #fff; box-shadow: 0 0 0 3px rgba(51,161,253,.15); }
+    .btn-primary { background: #2176ff; border: none; }
+    .btn-primary:hover { background: #33a1fd; }
+  </style>
+</head>
+<body>
+  <div class="login-card">
+    <div class="text-center mb-4">
+      <div class="brand">🗺️ TravelLanka</div>
+      <p class="text-muted small mt-1">Admin Panel</p>
+    </div>
+    {% if error %}
+    <div class="alert alert-danger py-2 small">{{ error }}</div>
+    {% endif %}
+    <form method="post" action="/admin/login">
+      <div class="mb-3">
+        <label class="form-label small">Admin Password</label>
+        <input type="password" name="password" class="form-control" autofocus required>
+      </div>
+      <button type="submit" class="btn btn-primary w-100">Sign In</button>
+    </form>
+  </div>
+</body>
+</html>

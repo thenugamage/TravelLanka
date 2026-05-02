@@ -4,9 +4,9 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import 'chat_screen.dart';
-import 'landing_page.dart';
 import 'explore_screen.dart';
 import 'plan_trip_screen.dart';
+import 'profile_screen.dart';
 import 'saved_trips_screen.dart';
 
 class HomeScreen extends StatefulWidget {
@@ -31,14 +31,13 @@ class _HomeScreenState extends State<HomeScreen> {
     if (mounted) setState(() { _userName = name; _isLoading = false; });
   }
 
-  Future<void> _logout() async {
-    await AuthService.logout();
-    if (!mounted) return;
-    Navigator.pushAndRemoveUntil(
+  Future<void> _openProfile() async {
+    await Navigator.push(
       context,
-      MaterialPageRoute(builder: (_) => const LandingPage()),
-      (_) => false,
+      MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
+    // Refresh name in case user edited it on the profile page
+    _loadUser();
   }
 
   @override
@@ -90,6 +89,10 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeader() {
+    final initials = _userName.trim().isNotEmpty
+        ? _userName.trim().split(' ').map((w) => w[0]).take(2).join().toUpperCase()
+        : '?';
+
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 22),
       child: Row(
@@ -97,30 +100,33 @@ class _HomeScreenState extends State<HomeScreen> {
           SvgPicture.asset('assets/images/logo.svg', width: 110),
           const Spacer(),
           GestureDetector(
-            onTap: _logout,
+            onTap: _openProfile,
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 9),
+              width: 40,
+              height: 40,
               decoration: BoxDecoration(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.12),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                    color: const Color(0xFF2176FF).withValues(alpha: 0.4)),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.logout, color: Color(0xFF33A1FD), size: 15),
-                  SizedBox(width: 6),
-                  Text(
-                    'Logout',
-                    style: TextStyle(
-                      color: Color(0xFF33A1FD),
-                      fontSize: 13,
-                      fontWeight: FontWeight.w600,
-                    ),
+                shape: BoxShape.circle,
+                gradient: const LinearGradient(
+                  colors: [Color(0xFF2176FF), Color(0xFF40C9A2)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2176FF).withValues(alpha: 0.35),
+                    blurRadius: 10,
                   ),
                 ],
+              ),
+              child: Center(
+                child: Text(
+                  initials,
+                  style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
               ),
             ),
           ),

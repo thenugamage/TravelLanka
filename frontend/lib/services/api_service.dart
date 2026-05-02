@@ -86,6 +86,29 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  /// PATCH /auth/me  →  UserOut
+  static Future<Map<String, dynamic>> updateMe(
+    Map<String, dynamic> body, {
+    required String token,
+  }) async {
+    final res = await http
+        .patch(
+          Uri.parse('$_base/auth/me'),
+          headers: _authHeaders(token),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// DELETE /auth/me  →  204
+  static Future<void> deleteMe({required String token}) async {
+    final res = await http
+        .delete(Uri.parse('$_base/auth/me'), headers: _authHeaders(token))
+        .timeout(const Duration(seconds: 15));
+    if (res.statusCode != 204) _parse(res); // throws ApiException on error
+  }
+
   /// POST /itinerary/chat  →  ChatResponse
   static Future<Map<String, dynamic>> sendChatMessage({
     required String message,
@@ -140,22 +163,41 @@ class ApiService {
 
   /// POST /itinerary/generate-save  →  SavedItineraryDetail
   static Future<Map<String, dynamic>> generateAndSave(
-    Map<String, dynamic> params,
-  ) async {
+    Map<String, dynamic> params, {
+    String? token,
+  }) async {
     final res = await http
         .post(
           Uri.parse('$_base/itinerary/generate-save'),
-          headers: _jsonHeaders(),
+          headers: token != null ? _authHeaders(token) : _jsonHeaders(),
           body: jsonEncode(params),
         )
         .timeout(const Duration(seconds: 60));
     return _parse(res) as Map<String, dynamic>;
   }
 
-  /// GET /itinerary/saved  →  `List<SavedItinerarySummary>`
-  static Future<List<dynamic>> getSavedItineraries() async {
+  /// POST /itinerary/save-current  →  SavedItineraryDetail
+  static Future<Map<String, dynamic>> saveCurrentItinerary(
+    Map<String, dynamic> params, {
+    String? token,
+  }) async {
     final res = await http
-        .get(Uri.parse('$_base/itinerary/saved'), headers: _jsonHeaders())
+        .post(
+          Uri.parse('$_base/itinerary/save-current'),
+          headers: token != null ? _authHeaders(token) : _jsonHeaders(),
+          body: jsonEncode(params),
+        )
+        .timeout(const Duration(seconds: 30));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /itinerary/saved  →  `List<SavedItinerarySummary>`
+  static Future<List<dynamic>> getSavedItineraries({String? token}) async {
+    final res = await http
+        .get(
+          Uri.parse('$_base/itinerary/saved'),
+          headers: token != null ? _authHeaders(token) : _jsonHeaders(),
+        )
         .timeout(const Duration(seconds: 15));
     return _parse(res) as List<dynamic>;
   }
@@ -182,10 +224,37 @@ class ApiService {
   }
 
   /// GET /itinerary/saved/{id}  →  SavedItineraryDetail
-  static Future<Map<String, dynamic>> getSavedItinerary(int id) async {
+  static Future<Map<String, dynamic>> getSavedItinerary(int id, {String? token}) async {
     final res = await http
-        .get(Uri.parse('$_base/itinerary/saved/$id'), headers: _jsonHeaders())
+        .get(
+          Uri.parse('$_base/itinerary/saved/$id'),
+          headers: token != null ? _authHeaders(token) : _jsonHeaders(),
+        )
         .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  // ── Day Out ───────────────────────────────────────────────────────────────
+
+  /// POST /dayout/chat  →  DayOutChatResponse
+  static Future<Map<String, dynamic>> sendDayOutChatMessage({
+    required String message,
+    required List<Map<String, dynamic>> history,
+    Map<String, dynamic>? currentPlan,
+    Map<String, dynamic>? profile,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/dayout/chat'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'message': message,
+            'history': history,
+            'current_plan': ?currentPlan,
+            'profile': ?profile,
+          }),
+        )
+        .timeout(const Duration(seconds: 60));
     return _parse(res) as Map<String, dynamic>;
   }
 
@@ -200,5 +269,19 @@ class ApiService {
     } catch (_) {
       return false;
     }
+  }
+
+  static Future<Map<String, dynamic>> getNearbyServices(String destination) async {
+    final uri = Uri.parse('$_base/itinerary/nearby-services')
+        .replace(queryParameters: {'destination': destination});
+    final res = await http.get(uri).timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  static Future<Map<String, dynamic>> getPlaceInfo(String destination) async {
+    final uri = Uri.parse('$_base/itinerary/place-info')
+        .replace(queryParameters: {'destination': destination});
+    final res = await http.get(uri).timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
   }
 }

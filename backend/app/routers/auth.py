@@ -12,11 +12,12 @@ from app.core import config
 from app.core.db import get_db
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
-from app.schemas.user import Token, TokenData, UserCreate, UserOut
+from app.schemas.user import Token, TokenData, UserCreate, UserOut, UpdateProfileRequest
 
 router = APIRouter()
 
 oauth2_scheme = OAuth2PasswordBearer(tokenUrl="/auth/login")
+oauth2_scheme_optional = OAuth2PasswordBearer(tokenUrl="/auth/login", auto_error=False)
 
 
 # ---------------------------------------------------------------------------
@@ -59,6 +60,23 @@ def get_current_active_user(
     if not current_user.is_active:
         raise HTTPException(status_code=400, detail="Inactive user")
     return current_user
+
+
+def get_optional_user(
+    token: Annotated[str | None, Depends(oauth2_scheme_optional)],
+    db: Session = Depends(get_db),
+) -> User | None:
+    """Returns the authenticated user if a valid token is supplied, otherwise None."""
+    if not token:
+        return None
+    try:
+        payload = jwt.decode(token, config.SECRET_KEY, algorithms=[config.ALGORITHM])
+        email: str | None = payload.get("sub")
+        if email is None:
+            return None
+        return db.query(User).filter(User.email == email).first()
+    except (jwt.ExpiredSignatureError, jwt.PyJWTError):
+        return None
 
 
 # ---------------------------------------------------------------------------
@@ -203,3 +221,46 @@ async def google_login(payload: GoogleTokenRequest, db: Session = Depends(get_db
 )
 def get_me(current_user: Annotated[User, Depends(get_current_active_user)]):
     return current_user
+
+
+@router.patch(
+    "/me",
+    response_model=UserOut,
+    summary="Update display name or change password",
+)
+def update_me(
+    body: UpdateProfileRequest,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Session = Depends(get_db),
+):
+    if body.full_name is not None:
+        current_user.full_name = body.full_name.strip() or current_user.full_name
+
+    if body.new_password:
+        if current_user.oauth_provider:
+            raise HTTPException(
+                status_code=400,
+                detail="Password change is not available for Google-linked accounts.",
+            )
+        if not body.current_password or not verify_password(
+            body.current_password, current_user.hashed_password or ""
+        ):
+            raise HTTPException(status_code=400, detail="Current password is incorrect.")
+        current_user.hashed_password = get_password_hash(body.new_password)
+
+    db.commit()
+    db.refresh(current_user)
+    return current_user
+
+
+@router.delete(
+    "/me",
+    status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete the current user's account",
+)
+def delete_me(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Session = Depends(get_db),
+):
+    db.delete(current_user)
+    db.commit()

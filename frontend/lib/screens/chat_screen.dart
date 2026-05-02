@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/auth_service.dart';
 import '../widgets/itinerary_card.dart';
 
 // ── Data model ────────────────────────────────────────────────────────────────
@@ -11,8 +12,16 @@ class _Message {
   final _Role role;
   final String text;
   final Map<String, dynamic>? itinerary;
+  final bool isReplan;
+  final double? costDelta;
 
-  const _Message({required this.role, required this.text, this.itinerary});
+  const _Message({
+    required this.role,
+    required this.text,
+    this.itinerary,
+    this.isReplan = false,
+    this.costDelta,
+  });
 
   Map<String, dynamic> toHistory() => {
         'role': role == _Role.user ? 'user' : 'assistant',
@@ -35,8 +44,10 @@ class _ChatScreenState extends State<ChatScreen>
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   bool _isLoading = false;
+  bool _isSaving = false;
   Map<String, dynamic>? _currentItinerary;
   Map<String, dynamic>? _userProfile;
+  String _userName = 'Traveller';
 
   late AnimationController _dotController;
 
@@ -47,12 +58,22 @@ class _ChatScreenState extends State<ChatScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
+    _loadUserAndGreet();
+  }
 
-    _addBotMessage(
-      "Hi! I'm your AI Travel Planner for Sri Lanka. Tell me about your trip — "
-      "how many days, your budget (in LKR), where you want to start, "
-      "and what kind of activities you enjoy.",
-    );
+  Future<void> _loadUserAndGreet() async {
+    final name = await AuthService.getUserName();
+    final firstName = name.split(' ').first;
+    if (mounted) {
+      setState(() => _userName = firstName);
+      _addBotMessage(
+        "Hi $_userName! I'm your AI Travel Planner for Sri Lanka.\n\n"
+        "Tell me about your trip — where are you starting from, how many days, "
+        "your budget (in LKR), and what kind of activities you enjoy.\n\n"
+        "Also let me know: are you already at your starting location, "
+        "or will you be travelling there first?",
+      );
+    }
   }
 
   @override
@@ -63,9 +84,20 @@ class _ChatScreenState extends State<ChatScreen>
     super.dispose();
   }
 
-  void _addBotMessage(String text, {Map<String, dynamic>? itinerary}) {
+  void _addBotMessage(
+    String text, {
+    Map<String, dynamic>? itinerary,
+    bool isReplan = false,
+    double? costDelta,
+  }) {
     setState(() {
-      _messages.add(_Message(role: _Role.bot, text: text, itinerary: itinerary));
+      _messages.add(_Message(
+        role: _Role.bot,
+        text: text,
+        itinerary: itinerary,
+        isReplan: isReplan,
+        costDelta: costDelta,
+      ));
     });
     _scrollToBottom();
   }
@@ -109,6 +141,8 @@ class _ChatScreenState extends State<ChatScreen>
       final reply = response['reply'] as String? ?? '';
       final updated = response['updated'] as bool? ?? false;
       Map<String, dynamic>? itinerary;
+      bool isReplan = false;
+      double? costDelta;
 
       if (response['user_profile'] != null) {
         _userProfile = response['user_profile'] as Map<String, dynamic>;
@@ -116,12 +150,18 @@ class _ChatScreenState extends State<ChatScreen>
 
       if (updated && response['itinerary'] != null) {
         itinerary = response['itinerary'] as Map<String, dynamic>;
+        if (_currentItinerary != null) {
+          isReplan = true;
+          final oldCost = (_currentItinerary!['total_cost_lkr'] as num?)?.toDouble() ?? 0;
+          final newCost = (itinerary['total_cost_lkr'] as num?)?.toDouble() ?? 0;
+          costDelta = newCost - oldCost;
+        }
         _currentItinerary = itinerary;
       }
 
       if (mounted) {
         setState(() => _isLoading = false);
-        _addBotMessage(reply, itinerary: itinerary);
+        _addBotMessage(reply, itinerary: itinerary, isReplan: isReplan, costDelta: costDelta);
       }
     } on ApiException catch (e) {
       if (mounted) {
@@ -210,12 +250,31 @@ class _ChatScreenState extends State<ChatScreen>
         ],
       ),
       actions: [
-        if (hasItinerary)
+        if (hasItinerary) ...[
+          _isSaving
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF40C9A2),
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.bookmark_add_outlined,
+                      color: Color(0xFF40C9A2), size: 22),
+                  tooltip: 'Save trip',
+                  onPressed: _saveTrip,
+                ),
           IconButton(
             icon: const Icon(Icons.refresh, color: Color(0xFF33A1FD), size: 20),
             tooltip: 'Reset conversation',
             onPressed: _confirmReset,
           ),
+        ],
         const SizedBox(width: 4),
       ],
       bottom: PreferredSize(
@@ -226,6 +285,62 @@ class _ChatScreenState extends State<ChatScreen>
         ),
       ),
     );
+  }
+
+  Future<void> _saveTrip() async {
+    final itinerary = _currentItinerary;
+    if (itinerary == null || _isSaving) return;
+    setState(() => _isSaving = true);
+    try {
+      final token = await AuthService.getToken();
+      final profile = _userProfile ?? {};
+      final days = itinerary['days'] as List? ?? [];
+      final params = {
+        'days': (profile['days'] as num?)?.toInt() ?? days.length,
+        'budget_lkr': (profile['budget_lkr'] as num?)?.toDouble() ?? 0,
+        'group_size': (profile['group_size'] as num?)?.toInt() ?? 1,
+        'interests': profile['interests'] ?? [],
+        'start_location': profile['start_location'] ?? '',
+        'total_cost_lkr': itinerary['total_cost_lkr'] ?? 0,
+        'remaining_budget_lkr': itinerary['remaining_budget_lkr'] ?? 0,
+        'cost_breakdown': itinerary['cost_breakdown'] ?? {},
+        'legs': itinerary['legs'] ?? [],
+        'days_plan': days,
+        'feedback': itinerary['feedback'],
+      };
+      await ApiService.saveCurrentItinerary(params, token: token);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Trip saved successfully!'),
+            backgroundColor: Color(0xFF40C9A2),
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } on ApiException catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Save failed: ${e.message}'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } catch (_) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Save failed: connection error.'),
+            backgroundColor: Colors.redAccent,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
+      }
+    } finally {
+      if (mounted) setState(() => _isSaving = false);
+    }
   }
 
   void _confirmReset() {
@@ -255,8 +370,9 @@ class _ChatScreenState extends State<ChatScreen>
                 _userProfile = null;
               });
               _addBotMessage(
-                "Fresh start! Tell me about your ideal Sri Lanka trip — "
-                "duration, budget (LKR), starting point, and interests.",
+                "Fresh start, $_userName! Tell me about your ideal Sri Lanka trip — "
+                "where you're starting from, duration, budget (LKR), and interests. "
+                "Are you already at your starting location?",
               );
             },
             child: const Text('Reset',
@@ -297,7 +413,11 @@ class _ChatScreenState extends State<ChatScreen>
           _buildBubble(msg.text, isUser),
           if (msg.itinerary != null) ...[
             const SizedBox(height: 8),
-            ItineraryCard(data: msg.itinerary!),
+            ItineraryCard(
+              data: msg.itinerary!,
+              isReplan: msg.isReplan,
+              costDelta: msg.costDelta,
+            ),
           ],
         ],
       ),
@@ -397,6 +517,7 @@ class _ChatScreenState extends State<ChatScreen>
         'Add more beach activities',
         'Increase my budget',
         'Make it shorter',
+        'Include return journey',
       ];
     }
     if (_messages.length <= 2) {
@@ -405,6 +526,7 @@ class _ChatScreenState extends State<ChatScreen>
         '5 days beach trip',
         'Week-long cultural tour',
         'Budget backpacker trip',
+        'I am already at my starting location',
       ];
     }
     return [
@@ -414,6 +536,8 @@ class _ChatScreenState extends State<ChatScreen>
       'Galle',
       'Mirissa',
       'Sigiriya',
+      'Yes, I\'m already there',
+      'No, I need to travel there first',
     ];
   }
 

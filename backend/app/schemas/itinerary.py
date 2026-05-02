@@ -33,7 +33,8 @@ class GenerateItineraryRequest(BaseModel):
     start_location: str = Field(default="Colombo")
     current_location: Optional[str] = None
     end_location: Optional[str] = None
-    return_to_start: Optional[bool] = None
+    return_to_start: Optional[bool] = True      # include return journey in plan
+    already_at_start: Optional[bool] = False    # True = user is already at starting location
     travel_pace: Optional[str] = None
     transport_preferences: List[str] = Field(default_factory=list)
     food_preferences: List[str] = Field(default_factory=list)
@@ -55,6 +56,12 @@ class ItineraryLeg(BaseModel):
     duration_hours: float
     cost_lkr: float
 
+class TimeSlot(BaseModel):
+    time: str           # e.g. "09:00 AM"
+    activity: str       # e.g. "Visit Sigiriya Rock Fortress"
+    duration: str       # e.g. "~2 hours"
+    notes: Optional[str] = None  # practical tip for this slot
+
 class ItineraryDay(BaseModel):
     day: int
     base: str
@@ -65,12 +72,24 @@ class ItineraryDay(BaseModel):
     afternoon: List[AttractionItem] = Field(default_factory=list)
     evening: str
     day_cost_lkr: float
+    guidance: Optional[str] = None       # step-by-step travel guide for the day
+    food_tips: Optional[str] = None      # food & restaurant recommendations
+    schedule: Optional[List[TimeSlot]] = None  # realistic hour-by-hour daily schedule
+
+class RentalOption(BaseModel):
+    vehicle_type: str       # e.g. "Car", "Van", "Scooter", "Tuk-tuk"
+    price_per_day_lkr: float
+    total_lkr: float        # price_per_day × days
+    notes: str              # e.g. "Includes driver, fuel extra"
 
 class CostBreakdown(BaseModel):
     hotel_lkr: float
     food_lkr: float
     activities_lkr: float
     transport_lkr: float
+    return_transport_lkr: float = 0.0
+    fuel_cost_lkr: float = 0.0
+    rental_lkr: float = 0.0         # vehicle rental cost if user chose rental
     total_lkr: float
 
 class GenerateItineraryResponse(BaseModel):
@@ -78,9 +97,11 @@ class GenerateItineraryResponse(BaseModel):
     remaining_budget_lkr: float
     cost_breakdown: CostBreakdown
     legs: List[ItineraryLeg]
+    return_leg: Optional[ItineraryLeg] = None
+    rental_options: List[RentalOption] = Field(default_factory=list)  # available rental vehicles
     days: List[ItineraryDay]
     notes: Optional[str] = None
-    feedback: Optional[str] = None # Friendly AI travel buddy feedback about the choices / locks
+    feedback: Optional[str] = None
 
 class UserProfile(BaseModel):
     start_location: Optional[str] = None
@@ -91,6 +112,7 @@ class UserProfile(BaseModel):
     travel_interests: List[str] = Field(default_factory=list)
     transport_preferences: List[str] = Field(default_factory=list)
     accommodation_type: Optional[str] = None
+    already_at_start: Optional[bool] = None     # True = user is already at starting location, skip Day 1 hotel
     missing_fields: List[str] = Field(default_factory=list)
 
 class GenerateItineraryTextRequest(BaseModel):

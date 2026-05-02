@@ -1,66 +1,38 @@
-MVP_DESTINATION_IDS = {
-    # ── Western Province ──────────────────────────────────────────────────────
-    1,  # Colombo
-    17, # Kalutara
-    18, # Negombo
-    34, # Mount Lavinia
-    35, # Beruwala
+from __future__ import annotations
+from typing import Set, TYPE_CHECKING
 
-    # ── Southern Province ─────────────────────────────────────────────────────
-    6,  # Galle
-    7,  # Mirissa
-    8,  # Yala
-    10, # Ahungalla
-    15, # Hambantota
-    16, # Hikkaduwa
-    27, # Bentota
-    28, # Unawatuna
-    29, # Matara
-    30, # Tangalle
-    31, # Weligama
-    32, # Ahangama
-    40, # Kataragama
-    48, # Dikwella
-    49, # Hiriketiya
-    51, # Udawalawe
-    59, # Koggala
+if TYPE_CHECKING:
+    from sqlalchemy.orm import Session
 
-    # ── Central Province ──────────────────────────────────────────────────────
-    2,  # Kandy
-    4,  # Nuwara Eliya
-    5,  # Sigiriya
-    13, # Dabulla (Dambulla)
-    39, # Habarana
-    41, # Pinnawala
-    45, # Kitulgala
-    46, # Adams Peak
-    54, # Matale
-
-    # ── Uva Province ─────────────────────────────────────────────────────────
-    3,  # Ella
-    42, # Haputale
-    43, # Badulla
-    44, # Bandarawela
-
-    # ── North Central Province ────────────────────────────────────────────────
-    11, # Anuradhapura
-    20, # Polonnaruwa
-
-    # ── Eastern Province ──────────────────────────────────────────────────────
-    12, # Arugam Bay
-    21, # Trincomalee
-    36, # Pasikudah
-    37, # Batticaloa
-    38, # Nilaveli
-
-    # ── Northern Province ─────────────────────────────────────────────────────
-    26, # Jaffna
-
-    # ── Sabaragamuwa Province ─────────────────────────────────────────────────
-    47, # Sinharaja
-    50, # Wilpattu
-
-    # ── North Western Province ────────────────────────────────────────────────
-    53, # Kalpitiya
-    56, # Kurunegala
+# Names of all destinations included in the MVP planner.
+# IDs are resolved at runtime via get_mvp_ids(db) to stay DB-agnostic.
+MVP_DESTINATION_NAMES: Set[str] = {
+    # Western Province
+    "Colombo", "Kalutara", "Negombo", "Mount Lavinia", "Beruwala",
+    # Southern Province
+    "Galle", "Mirissa", "Yala", "Hambantota", "Hikkaduwa",
+    "Unawatuna", "Matara", "Tangalle", "Weligama", "Kataragama",
+    "Dikwella", "Hiriketiya", "Udawalawe",
+    # Central Province
+    "Kandy", "Nuwara Eliya", "Sigiriya", "Dambulla", "Habarana",
+    "Pinnawala", "Kitulgala", "Adams Peak", "Matale",
+    # Uva Province
+    "Ella", "Haputale", "Badulla", "Bandarawela",
+    # North Central Province
+    "Anuradhapura", "Polonnaruwa",
+    # Eastern Province
+    "Arugam Bay", "Trincomalee", "Pasikudah", "Batticaloa", "Nilaveli",
+    # Northern Province
+    "Jaffna",
+    # Sabaragamuwa Province
+    "Sinharaja",
 }
+
+
+def get_mvp_ids(db: "Session") -> Set[int]:
+    """Return the set of destination IDs whose names are in MVP_DESTINATION_NAMES."""
+    from app.models.destination import Destination
+    rows = db.query(Destination).filter(
+        Destination.name.in_(MVP_DESTINATION_NAMES)
+    ).all()
+    return {r.id for r in rows}

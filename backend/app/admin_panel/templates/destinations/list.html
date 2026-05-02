@@ -1,0 +1,45 @@
+{% extends "base.html" %}
+{% block title %}Destinations — TravelLanka Admin{% endblock %}
+{% block page_title %}Destinations{% endblock %}
+
+{% block content %}
+<div class="d-flex justify-content-between align-items-center mb-3">
+  <span class="text-muted small">{{ items|length }} destinations</span>
+  <a href="/admin/destinations/new" class="btn btn-primary btn-sm"><i class="bi bi-plus-lg me-1"></i>Add Destination</a>
+</div>
+
+<div class="card shadow-sm">
+  <div class="table-responsive">
+    <table class="table table-hover align-middle mb-0">
+      <thead class="table-light">
+        <tr>
+          <th>ID</th><th>Name</th><th>Region</th><th>Tags</th>
+          <th>Rating</th><th>Lat</th><th>Lng</th><th></th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for d in items %}
+        <tr>
+          <td class="text-muted small">{{ d.id }}</td>
+          <td class="fw-semibold">{{ d.name }}</td>
+          <td><span class="badge bg-secondary badge-pill">{{ d.region }}</span></td>
+          <td class="small text-muted">{{ d.tags }}</td>
+          <td>{% if d.rating %}<span class="badge bg-warning text-dark">⭐ {{ "%.1f"|format(d.rating) }}</span>{% else %}—{% endif %}</td>
+          <td class="small">{{ "%.4f"|format(d.lat) }}</td>
+          <td class="small">{{ "%.4f"|format(d.lng) }}</td>
+          <td>
+            <div class="d-flex gap-1">
+              <a href="/admin/destinations/{{ d.id }}/edit" class="btn btn-xs btn-outline-secondary btn-sm py-0 px-2">Edit</a>
+              <form method="post" action="/admin/destinations/{{ d.id }}/delete"
+                    onsubmit="return confirm('Delete {{ d.name }}?')">
+                <button class="btn btn-xs btn-outline-danger btn-sm py-0 px-2">Del</button>
+              </form>
+            </div>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+{% endblock %}

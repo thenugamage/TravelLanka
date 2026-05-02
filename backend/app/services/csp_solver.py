@@ -134,7 +134,9 @@ class ItineraryCPS:
         raise RoutingError(
             f"No valid {self.days}-day route found between the requested destinations "
             "within the given budget and travel-time constraints. "
-            "Try increasing your budget or reducing the number of days."
+            "Try increasing your budget, reducing the number of days, or choosing closer destinations. "
+            "For flexible travel between any two points in Sri Lanka, use PickMe (app: pickme.lk) "
+            "or Uber as a private transfer option."
         )
 
     # ── Backtracking ──────────────────────────────────────────────────────────

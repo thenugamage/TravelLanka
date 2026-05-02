@@ -49,6 +49,8 @@ def _build_request_from_profile(p: UserProfile, overrides: Dict = None) -> Recal
         interests=overrides.get("interests", p.travel_interests),
         transport_preferences=overrides.get("transport_preferences", p.transport_preferences),
         accommodation_type=overrides.get("accommodation_type", p.accommodation_type),
+        already_at_start=overrides.get("already_at_start", p.already_at_start or False),
+        return_to_start=overrides.get("return_to_start", True),
         locked_hotels=overrides.get("locked_hotels", {}),
         locked_destinations=overrides.get("locked_destinations", {}),
     )
@@ -117,7 +119,20 @@ def chat(req: ChatRequest, db: Session = Depends(get_db)):
     elif intent.intent == "modify_destination" and intent.new_destination:
         overrides["end_location"] = intent.new_destination
         profile.end_location = intent.new_destination
+    elif intent.intent == "modify_days":
+        if not intent.new_days:
+            return ChatResponse(
+                reply="How many days would you like? (1–14)",
+                itinerary=None, user_profile=profile, updated=False,
+            )
+        new_days = max(1, min(14, intent.new_days))
+        overrides["days"] = new_days
+        profile.days = new_days
     elif intent.intent in ("ask_question", "confirm", "other"):
+        # Smart fallback: if user mentions they're already at a location, update profile
+        msg_lower = req.message.lower()
+        if any(phrase in msg_lower for phrase in ["already at", "i am at", "i'm at", "currently at", "already here", "already there"]):
+            profile.already_at_start = True
         return ChatResponse(reply=intent.ai_reply, itinerary=None, user_profile=profile, updated=False)
 
     old_total = req.current_itinerary.get("total_cost_lkr", 0)

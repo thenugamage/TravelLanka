@@ -1,6 +1,10 @@
+from typing import Annotated, Optional
+
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.db import get_db
+from app.models.user import User
+from app.routers.auth import get_current_active_user, get_optional_user
 
 from app.schemas.itinerary import (
     GenerateItineraryRequest,
@@ -10,11 +14,15 @@ from app.schemas.itinerary import (
     BudgetViolationError,
     RoutingError,
 )
-from app.schemas.itinerary_store import SavedItinerarySummary, SavedItineraryDetail
+from app.schemas.itinerary_store import SavedItinerarySummary, SavedItineraryDetail, SaveCurrentItineraryRequest
 from app.services.itinerary_service import generate_itinerary, recalculate_itinerary, parse_itinerary_text
 from app.services.itinerary_store_service import save_itinerary, list_saved_itineraries, get_saved_itinerary
+from app.services.llm_prompt_parser import generate_nearby_services, generate_place_description
 
 router = APIRouter(prefix="/itinerary", tags=["Itinerary"])
+
+CurrentUser = Annotated[User, Depends(get_current_active_user)]
+OptionalUser = Annotated[Optional[User], Depends(get_optional_user)]
 
 
 def _run_generation(db, recalc_req):
@@ -59,29 +67,31 @@ def generate_text(req: GenerateItineraryTextRequest, db: Session = Depends(get_d
 
 
 @router.post("/generate-save", response_model=SavedItineraryDetail)
-def generate_and_save(req: GenerateItineraryRequest, db: Session = Depends(get_db)):
+def generate_and_save(req: GenerateItineraryRequest, db: Session = Depends(get_db), current_user: OptionalUser = None):
     recalc_req = RecalculateItineraryRequest(
         **req.model_dump(),
         locked_destinations={},
         locked_hotels={}
     )
-    resp = generate_itinerary(db, recalc_req)
-
-    # Note: AI constraints allow budget overruns explicitly now so we just save whatever was generated.
+    try:
+        resp = generate_itinerary(db, recalc_req)
+    except (RoutingError, BudgetViolationError) as e:
+        raise HTTPException(status_code=422, detail=str(e))
 
     row = save_itinerary(
         db=db,
         days=req.days,
         budget_lkr=req.budget_lkr,
         group_size=req.group_size,
-        interests=",".join(req.interests),
+        interests=req.interests,
         start_location=req.start_location,
         total_cost_lkr=resp.total_cost_lkr,
         remaining_budget_lkr=resp.remaining_budget_lkr,
         cost_breakdown=resp.cost_breakdown.model_dump(),
         legs=[L.model_dump() for L in resp.legs],
         days_plan=[D.model_dump() for D in resp.days],
-        notes=f"{resp.notes} | AI Feedback: {resp.feedback}",
+        notes=f"AI Feedback: {resp.feedback}",
+        user_id=current_user.id if current_user else None,
     )
 
     return SavedItineraryDetail(
@@ -101,9 +111,44 @@ def generate_and_save(req: GenerateItineraryRequest, db: Session = Depends(get_d
     )
 
 
+@router.post("/save-current", response_model=SavedItineraryDetail)
+def save_current(req: SaveCurrentItineraryRequest, db: Session = Depends(get_db), current_user: OptionalUser = None):
+    """Save the itinerary that was already generated in the chat session."""
+    row = save_itinerary(
+        db=db,
+        days=req.days,
+        budget_lkr=req.budget_lkr,
+        group_size=req.group_size,
+        interests=req.interests,
+        start_location=req.start_location,
+        total_cost_lkr=req.total_cost_lkr,
+        remaining_budget_lkr=req.remaining_budget_lkr,
+        cost_breakdown=req.cost_breakdown,
+        legs=req.legs,
+        days_plan=req.days_plan,
+        notes=f"AI Feedback: {req.feedback}" if req.feedback else "",
+        user_id=current_user.id if current_user else None,
+    )
+    return SavedItineraryDetail(
+        id=row.id,
+        created_at=row.created_at,
+        days=row.days,
+        budget_lkr=row.budget_lkr,
+        group_size=row.group_size,
+        interests=[i for i in (row.interests or "").split(",") if i],
+        start_location=row.start_location,
+        total_cost_lkr=row.total_cost_lkr,
+        remaining_budget_lkr=row.remaining_budget_lkr,
+        cost_breakdown=row.cost_breakdown,
+        legs=row.legs,
+        days_plan=row.days_plan,
+        notes=row.notes,
+    )
+
+
 @router.get("/saved", response_model=list[SavedItinerarySummary])
-def saved_list(db: Session = Depends(get_db)):
-    rows = list_saved_itineraries(db)
+def saved_list(db: Session = Depends(get_db), current_user: OptionalUser = None):
+    rows = list_saved_itineraries(db, user_id=current_user.id if current_user else None)
     return [
         SavedItinerarySummary(
             id=r.id,
@@ -118,8 +163,8 @@ def saved_list(db: Session = Depends(get_db)):
 
 
 @router.get("/saved/{itinerary_id}", response_model=SavedItineraryDetail)
-def saved_get(itinerary_id: int, db: Session = Depends(get_db)):
-    r = get_saved_itinerary(db, itinerary_id)
+def saved_get(itinerary_id: int, db: Session = Depends(get_db), current_user: OptionalUser = None):
+    r = get_saved_itinerary(db, itinerary_id, user_id=current_user.id if current_user else None)
     if not r:
         raise HTTPException(status_code=404, detail="Saved itinerary not found")
 
@@ -138,3 +183,36 @@ def saved_get(itinerary_id: int, db: Session = Depends(get_db)):
         days_plan=r.days_plan,
         notes=r.notes,
     )
+
+
+# ── Nearby services ───────────────────────────────────────────────────────────
+
+@router.get("/nearby-services")
+def nearby_services(destination: str):
+    """Returns hospitals, police, pharmacies, supermarkets near a destination."""
+    return generate_nearby_services(destination)
+
+
+# ── Place intelligence ────────────────────────────────────────────────────────
+
+@router.get("/place-info")
+def place_info(destination: str, db: Session = Depends(get_db)):
+    """Returns rich description, cultural info, best time, tips, and wiki link for a destination."""
+    from app.models.destination import Destination as DestModel
+    dest = db.query(DestModel).filter(DestModel.name.ilike(f"%{destination}%")).first()
+    tags = dest.tags or "" if dest else ""
+    region = dest.region or "Sri Lanka" if dest else "Sri Lanka"
+    existing_desc = dest.description if dest else None
+
+    info = generate_place_description(destination, tags, region)
+
+    # Prefer real DB description over Gemini-generated one if it exists
+    if existing_desc:
+        info["description"] = existing_desc
+
+    # Include photo_url and rating from DB if available
+    if dest:
+        info["photo_url"] = dest.photo_url
+        info["rating"] = dest.rating
+
+    return info

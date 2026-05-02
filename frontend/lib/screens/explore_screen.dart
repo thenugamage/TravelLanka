@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 
 class ExploreScreen extends StatefulWidget {
@@ -419,11 +420,14 @@ class _DestinationDetailScreen extends StatefulWidget {
 class _DestinationDetailScreenState extends State<_DestinationDetailScreen> {
   List<Map<String, dynamic>> _attractions = [];
   bool _loadingAttractions = true;
+  Map<String, dynamic>? _placeInfo;
+  bool _loadingInfo = true;
 
   @override
   void initState() {
     super.initState();
     _loadAttractions();
+    _loadPlaceInfo();
   }
 
   Future<void> _loadAttractions() async {
@@ -441,12 +445,21 @@ class _DestinationDetailScreenState extends State<_DestinationDetailScreen> {
     }
   }
 
+  Future<void> _loadPlaceInfo() async {
+    final name = widget.dest['name'] as String? ?? '';
+    try {
+      final info = await ApiService.getPlaceInfo(name);
+      if (mounted) setState(() { _placeInfo = info; _loadingInfo = false; });
+    } catch (_) {
+      if (mounted) setState(() => _loadingInfo = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final dest = widget.dest;
     final name = dest['name'] as String? ?? '—';
     final region = dest['region'] as String? ?? '';
-    final description = dest['description'] as String?;
     final rating = (dest['rating'] as num?)?.toDouble();
     final photoUrl = dest['photo_url'] as String?;
     final tags = (dest['tags'] as String? ?? '')
@@ -454,6 +467,11 @@ class _DestinationDetailScreenState extends State<_DestinationDetailScreen> {
         .map((t) => t.trim())
         .where((t) => t.isNotEmpty)
         .toList();
+
+    // Prefer DB description; fall back to Gemini-generated
+    final description = (dest['description'] as String?)?.isNotEmpty == true
+        ? dest['description'] as String
+        : _placeInfo?['description'] as String?;
 
     return Scaffold(
       backgroundColor: const Color(0xFF0E1320),
@@ -475,10 +493,95 @@ class _DestinationDetailScreenState extends State<_DestinationDetailScreen> {
                     const SizedBox(height: 16),
                     _buildDescription(description),
                   ],
+                  // Place intelligence section
+                  if (_loadingInfo)
+                    const Padding(
+                      padding: EdgeInsets.symmetric(vertical: 12),
+                      child: LinearProgressIndicator(color: Color(0xFF2176FF), backgroundColor: Color(0xFF1A2035)),
+                    )
+                  else if (_placeInfo != null) ...[
+                    const SizedBox(height: 16),
+                    _buildPlaceIntelligence(_placeInfo!),
+                  ],
                   const SizedBox(height: 20),
                   _buildAttractionsSection(),
                 ],
               ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildPlaceIntelligence(Map<String, dynamic> info) {
+    final cultural = info['cultural_info'] as String?;
+    final bestTime = info['best_time'] as String?;
+    final tips = info['tips'] as String?;
+    final wikiLink = info['wiki_link'] as String?;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        if (cultural != null && cultural.isNotEmpty)
+          _infoCard(Icons.account_balance_outlined, const Color(0xFFFFB347), 'Cultural & Historical', cultural),
+        if (bestTime != null && bestTime.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _infoCard(Icons.wb_sunny_outlined, const Color(0xFF40C9A2), 'Best Time to Visit', bestTime),
+        ],
+        if (tips != null && tips.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          _infoCard(Icons.lightbulb_outline, const Color(0xFF33A1FD), 'Traveller Tips', tips),
+        ],
+        if (wikiLink != null && wikiLink.isNotEmpty) ...[
+          const SizedBox(height: 10),
+          GestureDetector(
+            onTap: () async {
+              final uri = Uri.tryParse(wikiLink);
+              if (uri != null && await canLaunchUrl(uri)) launchUrl(uri, mode: LaunchMode.externalApplication);
+            },
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.07),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.3)),
+              ),
+              child: const Row(
+                children: [
+                  Icon(Icons.open_in_new, color: Color(0xFF33A1FD), size: 14),
+                  SizedBox(width: 8),
+                  Text('View on Wikipedia', style: TextStyle(color: Color(0xFF33A1FD), fontSize: 12, fontWeight: FontWeight.w600)),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ],
+    );
+  }
+
+  Widget _infoCard(IconData icon, Color color, String label, String body) {
+    return Container(
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.07),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: color.withValues(alpha: 0.3)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, color: color, size: 15),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(label, style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w700)),
+                const SizedBox(height: 4),
+                Text(body, style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12, height: 1.5)),
+              ],
             ),
           ),
         ],

@@ -1,3 +1,4 @@
+from typing import Optional
 from sqlalchemy.orm import Session
 from app.models.itinerary_plan import ItineraryPlan
 
@@ -15,8 +16,10 @@ def save_itinerary(
     legs: list,
     days_plan: list,
     notes: str,
+    user_id: Optional[int] = None,
 ) -> ItineraryPlan:
     row = ItineraryPlan(
+        user_id=user_id,
         days=days,
         budget_lkr=budget_lkr,
         group_size=group_size,
@@ -35,13 +38,17 @@ def save_itinerary(
     return row
 
 
-def list_saved_itineraries(db: Session) -> list[ItineraryPlan]:
-    return (
-        db.query(ItineraryPlan)
-        .order_by(ItineraryPlan.id.desc())
-        .all()
-    )
+def list_saved_itineraries(db: Session, user_id: Optional[int] = None) -> list[ItineraryPlan]:
+    q = db.query(ItineraryPlan)
+    if user_id is not None:
+        q = q.filter(ItineraryPlan.user_id == user_id)
+    return q.order_by(ItineraryPlan.id.desc()).all()
 
 
-def get_saved_itinerary(db: Session, itinerary_id: int) -> ItineraryPlan | None:
-    return db.query(ItineraryPlan).filter(ItineraryPlan.id == itinerary_id).first()
+def get_saved_itinerary(
+    db: Session, itinerary_id: int, user_id: Optional[int] = None
+) -> ItineraryPlan | None:
+    q = db.query(ItineraryPlan).filter(ItineraryPlan.id == itinerary_id)
+    if user_id is not None:
+        q = q.filter(ItineraryPlan.user_id == user_id)
+    return q.first()
