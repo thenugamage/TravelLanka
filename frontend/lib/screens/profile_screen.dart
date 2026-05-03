@@ -30,7 +30,10 @@ class _ProfileScreenState extends State<ProfileScreen> {
     setState(() { _isLoading = true; _error = null; });
     try {
       final token = await AuthService.getToken();
-      if (token == null) throw Exception('Not logged in');
+      if (token == null) {
+        _forceLogout();
+        return;
+      }
       final results = await Future.wait([
         ApiService.getMe(token),
         ApiService.getSavedItineraries(token: token),
@@ -46,9 +49,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _isLoading = false;
         });
       }
+    } on ApiException catch (e) {
+      if (e.statusCode == 401) {
+        await AuthService.logout();
+        _forceLogout();
+        return;
+      }
+      if (mounted) setState(() { _error = e.message; _isLoading = false; });
     } catch (e) {
       if (mounted) setState(() { _error = e.toString(); _isLoading = false; });
     }
+  }
+
+  void _forceLogout() {
+    if (!mounted) return;
+    Navigator.pushAndRemoveUntil(
+      context,
+      MaterialPageRoute(builder: (_) => const LandingPage()),
+      (_) => false,
+    );
   }
 
   // ── Edit name dialog ──────────────────────────────────────────────────────
@@ -98,10 +117,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }) async {
     try {
       final token = await AuthService.getToken();
-      if (token == null) throw Exception('Not logged in');
+      if (token == null) { _forceLogout(); return; }
       await ApiService.updateMe(body, token: token);
       if (mounted) onSuccess();
     } on ApiException catch (e) {
+      if (e.statusCode == 401) { await AuthService.logout(); _forceLogout(); return; }
       if (mounted) _showSnack(e.message, success: false);
     } catch (_) {
       if (mounted) _showSnack('Update failed. Check your connection.', success: false);

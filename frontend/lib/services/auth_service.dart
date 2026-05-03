@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
@@ -35,9 +36,32 @@ class AuthService {
     return p.getString(_kName) ?? p.getString(_kEmail) ?? 'Traveller';
   }
 
+  static bool _isExpired(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return true;
+      var payload = parts[1].replaceAll('-', '+').replaceAll('_', '/');
+      switch (payload.length % 4) {
+        case 2: payload += '==';
+        case 3: payload += '=';
+      }
+      final data = jsonDecode(utf8.decode(base64Decode(payload))) as Map<String, dynamic>;
+      final exp = data['exp'] as int?;
+      if (exp == null) return false;
+      return DateTime.now().millisecondsSinceEpoch >= exp * 1000;
+    } catch (_) {
+      return true;
+    }
+  }
+
   static Future<bool> isLoggedIn() async {
     final token = await getToken();
-    return token != null && token.isNotEmpty;
+    if (token == null || token.isEmpty) return false;
+    if (_isExpired(token)) {
+      await logout();
+      return false;
+    }
+    return true;
   }
 
   static Future<void> logout() async {

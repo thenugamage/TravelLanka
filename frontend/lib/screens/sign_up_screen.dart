@@ -14,6 +14,7 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
+  final _usernameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
   final _confirmPasswordController = TextEditingController();
@@ -24,6 +25,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
   @override
   void dispose() {
+    _usernameController.dispose();
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
@@ -32,13 +34,18 @@ class _SignUpScreenState extends State<SignUpScreen> {
   }
 
   Future<void> _handleSignUp() async {
+    final username = _usernameController.text.trim();
     final email = _emailController.text.trim();
     final password = _passwordController.text;
     final confirm = _confirmPasswordController.text;
     final phone = _phoneController.text.trim();
 
-    if (email.isEmpty || password.isEmpty || confirm.isEmpty || phone.isEmpty) {
+    if (username.isEmpty || email.isEmpty || password.isEmpty || confirm.isEmpty || phone.isEmpty) {
       _showError('Please fill in all fields.');
+      return;
+    }
+    if (username.length < 2) {
+      _showError('Username must be at least 2 characters.');
       return;
     }
     if (!email.contains('@') || !email.contains('.')) {
@@ -56,11 +63,10 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isLoading = true);
     try {
-      final fullName = email.split('@').first;
       await AuthService.register(
         email: email,
         password: password,
-        fullName: fullName,
+        fullName: username,
       );
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -151,6 +157,13 @@ class _SignUpScreenState extends State<SignUpScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
+              _buildFieldLabel('Username'),
+              const SizedBox(height: 10),
+              _buildGlassTextField(
+                controller: _usernameController,
+                hint: 'How should we call you?',
+              ),
+              const SizedBox(height: 20),
               _buildFieldLabel('E-mail'),
               const SizedBox(height: 10),
               _buildGlassTextField(

@@ -46,6 +46,7 @@ class ItineraryCPS:
         edges: Dict[int, List[Tuple[int, str, float, float]]],
         hotel_costs: Dict[int, float],
         interest_scores: Dict[int, int],
+        already_at_start: bool = False,
     ) -> None:
         self.days = days
         self.group_size = group_size
@@ -54,6 +55,8 @@ class ItineraryCPS:
         self.allowed_ids = allowed_ids
         self.hotel_costs = hotel_costs
         self.interest_scores = interest_scores
+        # Day 1 hotel is free when the user is already at the start location.
+        self.already_at_start = already_at_start
 
         # Add self-loop (stay) edges so consecutive days can map to the same
         # destination without needing a transport hop.
@@ -114,21 +117,22 @@ class ItineraryCPS:
                 "Budget is too low to cover even basic survival costs for this trip duration."
             )
 
+        # Day 1 hotel is free when the user is already physically at the start.
+        day1_hotel_cost = 0.0 if self.already_at_start else self._hotel_cost(self.start_id)
+
         # Single-day trip: stay at start regardless of end_id.
         if self.days == 1:
-            h = self._hotel_cost(self.start_id)
-            if h > self.fixed_budget_ceiling:
+            if day1_hotel_cost > self.fixed_budget_ceiling:
                 raise BudgetViolationError(
-                    f"Accommodation at the starting destination costs {h:,.0f} LKR, "
+                    f"Accommodation at the starting destination costs {day1_hotel_cost:,.0f} LKR, "
                     "which exceeds the available fixed budget."
                 )
             return [self.start_id], []
 
         assignment: List[int] = [self.start_id]
         legs: List[TransportLeg] = []
-        initial_hotel = self._hotel_cost(self.start_id)
 
-        if self._backtrack(assignment, legs, initial_hotel):
+        if self._backtrack(assignment, legs, day1_hotel_cost):
             return assignment, legs
 
         raise RoutingError(

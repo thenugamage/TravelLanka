@@ -16,7 +16,7 @@ STAYEASY_API_URL = os.getenv("STAYEASY_API_URL", "").strip()
 # JWT Auth Configuration
 SECRET_KEY = os.getenv("SECRET_KEY", "changeme-insecure-secret-key").strip()
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "60"))
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10"))  # 10 minutes
 
 # Admin panel
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")

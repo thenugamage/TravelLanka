@@ -26,7 +26,7 @@ from app.schemas.itinerary import (
     RoutingError,
 )
 from app.services.csp_solver import ItineraryCPS, TransportLeg
-from app.services.transport_graph import is_reachable, load_transport_graph
+from app.services.transport_graph import complete_transport_graph, is_reachable, load_transport_graph
 
 logger = logging.getLogger(__name__)
 
@@ -347,8 +347,22 @@ def recalculate_itinerary(
     # 2. Load transport graph
     edges = load_transport_graph(db, allowed_ids)
 
-    # 3. If end_id is not graph-reachable from start_id, add a virtual direct edge
-    #    using Google Distance Matrix (or Haversine fallback).
+    # 3. Pre-load destination data (needed for graph completion, StayEasy, and day builder)
+    all_dests = (
+        db.query(Destination).filter(Destination.id.in_(list(allowed_ids))).all()
+    )
+    id_to_dest: Dict[int, Destination] = {d.id: d for d in all_dests}
+    id_to_name: Dict[int, str] = {d.id: d.name for d in all_dests}
+    dest_coords: Dict[int, Tuple[float, float]] = {
+        d.id: (d.lat, d.lng) for d in all_dests if d.lat and d.lng
+    }
+
+    # 4. Complete the sparse graph — adds virtual bus edges for disconnected pairs
+    #    whose estimated road time is ≤ 5.5 h. DB edges are never overwritten.
+    edges = complete_transport_graph(edges, dest_coords)
+
+    # 5. If end_id is still not reachable after graph completion (extreme edge case),
+    #    inject a direct private-transfer edge using real distance data.
     if not is_reachable(edges, start_obj.id, end_obj.id):
         est_hours, dist_km = _get_driving_info(
             start_obj.lat, start_obj.lng, end_obj.lat, end_obj.lng
@@ -360,7 +374,6 @@ def recalculate_itinerary(
                 "Tip: You can use PickMe (pickme.lk) or Uber for flexible private transfers — "
                 "ideal when public transport doesn't cover the route directly."
             )
-        # Use realistic private-transfer pricing instead of a flat rate
         est_cost = _transport_cost_by_mode("private transfer", dist_km)
         edges[start_obj.id].append(
             (end_obj.id, "private transfer", est_hours, est_cost)
@@ -369,26 +382,14 @@ def recalculate_itinerary(
             (start_obj.id, "private transfer", est_hours, est_cost)
         )
 
-    # 4. Pre-load destination name map (used for StayEasy lookups + day builder)
-    all_dests = (
-        db.query(Destination).filter(Destination.id.in_(list(allowed_ids))).all()
-    )
-    id_to_dest: Dict[int, Destination] = {d.id: d for d in all_dests}
-    id_to_name: Dict[int, str] = {d.id: d.name for d in all_dests}
-
-    # 5. Fetch all StayEasy hotel data in a single HTTP call (falls back to {} on failure)
+    # 6. Fetch all StayEasy hotel data in a single HTTP call (falls back to {} on failure)
     stayeasy_cache = fetch_all_hotels()
 
-    # 6. Pre-load domain data for the CSP (hotel costs from StayEasy cache or DB)
+    # 7. Pre-load domain data for the CSP (hotel costs from StayEasy cache or DB)
     hotel_costs = _load_hotel_costs(db, allowed_ids, req.accommodation_type, id_to_name, stayeasy_cache)
     interest_scores = _load_interest_scores(db, allowed_ids, req.interests)
 
-    # ── Phase 1 Fix: already_at_start ─────────────────────────────────────────
-    # If the user is already at the starting location, they don't need a hotel
-    # on Day 1 there. Zero out the start hotel cost so the CSP budgets correctly.
     already_at_start = bool(getattr(req, "already_at_start", False))
-    if already_at_start:
-        hotel_costs[start_obj.id] = 0.0
 
     # ── Phase 1 Fix: return trip pre-estimation ────────────────────────────────
     # Pre-estimate the return journey cost so the CSP doesn't over-spend.
@@ -415,6 +416,7 @@ def recalculate_itinerary(
         edges=edges,
         hotel_costs=hotel_costs,
         interest_scores=interest_scores,
+        already_at_start=already_at_start,
     )
     dest_ids, csp_legs = csp.solve()
 
@@ -422,7 +424,14 @@ def recalculate_itinerary(
     transport_cost = sum(
         leg.cost_lkr for leg in csp_legs if leg.transport_type != "stay"
     )
-    total_hotel_cost = sum(hotel_costs.get(did, 5000.0) for did in dest_ids)
+    # Per-day hotel sum: Day 1 (index 0) is free when already_at_start.
+    # We enumerate dest_ids (not use the hotel_costs dict directly) so that
+    # any later return to the start city is correctly charged at full price.
+    total_hotel_cost = sum(
+        hotel_costs.get(did, 5000.0)
+        for i, did in enumerate(dest_ids)
+        if not (i == 0 and already_at_start)
+    )
     fixed_expenses = transport_cost + total_hotel_cost
 
     available_for_living = effective_budget - fixed_expenses

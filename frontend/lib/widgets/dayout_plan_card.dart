@@ -14,7 +14,6 @@ class _DayOutPlanCardState extends State<DayOutPlanCard> {
   bool _tipsExpanded = false;
 
   static const _amber = Color(0xFFFF8C42);
-  static const _amberDim = Color(0xFFFF8C42);
   static const _teal = Color(0xFF40C9A2);
   static const _surface = Color(0xFF1A2035);
   static const _bg = Color(0xFF0E1320);

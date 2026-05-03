@@ -4,6 +4,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
 import 'chat_screen.dart';
+import 'dayout_screen.dart';
 import 'explore_screen.dart';
 import 'plan_trip_screen.dart';
 import 'profile_screen.dart';
@@ -142,7 +143,9 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildWelcomeCard(),
-          const SizedBox(height: 24),
+          const SizedBox(height: 16),
+          _buildDayOutBanner(),
+          const SizedBox(height: 20),
           const Text(
             'Quick Actions',
             style: TextStyle(
@@ -203,6 +206,85 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
             ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildDayOutBanner() {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const DayOutScreen()),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFFFF8C42).withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFFFF8C42).withValues(alpha: 0.40),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFFFF8C42).withValues(alpha: 0.15),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFFFF8C42).withValues(alpha: 0.30),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.wb_sunny_outlined,
+                    color: Color(0xFFFF8C42),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Plan a Day Out',
+                        style: TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Perfect for a quick spontaneous local adventure',
+                        style: TextStyle(
+                          color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Color(0xFFFF8C42),
+                  size: 14,
+                ),
+              ],
+            ),
           ),
         ),
       ),
