@@ -48,6 +48,7 @@ def _build_request_from_profile(p: UserProfile, overrides: Dict = None) -> Recal
         end_location=overrides.get("end_location", p.end_location),
         interests=overrides.get("interests", p.travel_interests),
         transport_preferences=overrides.get("transport_preferences", p.transport_preferences),
+        food_preferences=overrides.get("food_preferences", p.food_preferences),
         accommodation_type=overrides.get("accommodation_type", p.accommodation_type),
         already_at_start=overrides.get("already_at_start", p.already_at_start or False),
         return_to_start=overrides.get("return_to_start", True),

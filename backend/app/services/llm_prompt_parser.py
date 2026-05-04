@@ -88,10 +88,18 @@ def extract_user_profile(chat_history: List[Dict[str, str]], current_profile: Op
         "INSTRUCTIONS:\n"
         "1. Update the 'profile' with all explicit details found in the chat.\n"
         "2. You MUST collect ALL these CORE fields first: start_location, end_location, days, budget_lkr, group_size.\n"
-        "3. Once ALL CORE fields are collected, you MUST collect PREFERENCES: travel_interests, transport_preferences, accommodation_type.\n"
-        "4. Once PREFERENCES are collected, ask ONE final question: 'Are you currently already at [start_location], "
+        "3. Once ALL CORE fields are collected, you MUST collect PREFERENCES in this order:\n"
+        "   a. travel_interests (e.g. beach, culture, wildlife, adventure)\n"
+        "   b. transport_preferences (e.g. bus, train, private vehicle)\n"
+        "   c. accommodation_type (budget, mid-range, or luxury)\n"
+        "   d. food_preferences: ask what kinds of food they enjoy in Sri Lanka "
+        "(e.g. seafood, rice & curry, street food, vegetarian, fine dining, hoppers, kottu). "
+        "Accept 'no preference' or 'anything' as a valid answer — set food_preferences to [] in that case. "
+        "This field is NEVER null; an empty list means no preference.\n"
+        "4. Once ALL PREFERENCES are collected, ask ONE final question: 'Are you currently already at [start_location], "
         "or will you be travelling there first?' Set already_at_start = true if yes, false if no.\n"
-        "5. Check what is missing. Fill 'missing_fields' with the names of properties that are still null/empty.\n"
+        "5. Check what is missing. Fill 'missing_fields' with the names of properties that are still null/empty. "
+        "food_preferences with an empty list is NOT missing — only add it to missing_fields if it has never been answered.\n"
         "6. If there are missing_fields, set 'is_complete' to false, and let 'ai_reply' be exactly ONE warm conversational question asking for the FIRST missing field. Do not ask multiple questions.\n"
         "7. CRITICAL: When asking your single question, ALWAYS provide 2-3 short examples or suggestive options to help the user answer (e.g., 'Are you looking for a budget, mid-range, or luxury stay?').\n"
         "8. If all are gathered (including already_at_start is not null), set 'is_complete' to true, 'missing_fields' to [], and 'ai_reply' to 'Awesome, I have everything! Generating your itinerary now...'"
@@ -298,9 +306,11 @@ def generate_food_tips(
     destination_names: List[str],
     budget_lkr: float,
     group_size: int,
+    food_preferences: Optional[List[str]] = None,
 ) -> List[str]:
     """
     Generates food & restaurant tips for each destination.
+    Personalises recommendations based on the traveller's food_preferences.
     Returns a list of tip strings, one per unique destination.
     Falls back to empty strings if Gemini is unavailable.
     """
@@ -310,13 +320,21 @@ def generate_food_tips(
     client = genai.Client(api_key=GEMINI_API_KEY)
     budget_tier = "budget" if budget_lkr / max(group_size, 1) < 20000 else ("luxury" if budget_lkr / max(group_size, 1) > 80000 else "mid-range")
 
+    pref_line = (
+        f"The traveller specifically enjoys: {', '.join(food_preferences)}. "
+        "Prioritise dishes and restaurants that match these preferences at each destination.\n"
+        if food_preferences
+        else ""
+    )
+
     prompt = (
         "You are TravelLanka, a Sri Lanka food guide. Give brief, practical food recommendations for each destination.\n"
         f"Budget tier: {budget_tier}. Group size: {group_size}.\n"
+        f"{pref_line}"
         f"Destinations: {', '.join(destination_names)}\n\n"
         "For EACH destination, write 2 sentences covering:\n"
-        "- 1 must-try local dish or restaurant (with approximate price in LKR)\n"
-        "- 1 practical food tip (avoid, best time, local market, etc.)\n"
+        "- 1 must-try local dish or restaurant that matches the traveller's preferences (with approximate price in LKR)\n"
+        "- 1 practical food tip (best spot, avoid, best time, local market, etc.)\n"
         "Be specific to Sri Lanka. Keep each tip under 40 words.\n"
         f"Return a JSON array of exactly {len(destination_names)} strings, one per destination in the same order."
     )
@@ -351,11 +369,20 @@ def generate_daily_schedules(
 
     client = genai.Client(api_key=GEMINI_API_KEY)
 
+    def _fmt_attraction(a: Dict[str, Any]) -> str:
+        name = a.get("name", "")
+        hours = a.get("opening_hours")
+        if hours and isinstance(hours, list):
+            # Compact: "Monday: 6:00 AM – 6:00 PM" → strip day prefix for brevity
+            hours_str = "; ".join(h.split(": ", 1)[-1] if ": " in h else h for h in hours[:3])
+            return f"{name} [hours: {hours_str}]"
+        return name
+
     days_summary = []
     for i, day in enumerate(days_plan):
         base = day.get("base", "Unknown")
-        morning = [a.get("name", "") for a in (day.get("morning") or [])]
-        afternoon = [a.get("name", "") for a in (day.get("afternoon") or [])]
+        morning = [_fmt_attraction(a) for a in (day.get("morning") or [])]
+        afternoon = [_fmt_attraction(a) for a in (day.get("afternoon") or [])]
         prev_base = days_plan[i - 1].get("base", "") if i > 0 else "Home/Hotel"
         leg = next((l for l in legs if l.get("from_place") == prev_base and l.get("to_place") == base), None)
         travel_h = leg.get("duration_hours", 0) if leg else 0
@@ -370,7 +397,8 @@ def generate_daily_schedules(
         "Rules:\n"
         "- Assume wake-up at 6:30am, breakfast 7:00am\n"
         "- Account for travel time at the START of each day (not day 1 if already_at_start)\n"
-        "- Place visits should respect opening hours (temples 6am-6pm, wildlife safaris 6am)\n"
+        "- STRICTLY respect the opening hours shown for each attraction — do NOT schedule visits outside those hours\n"
+        "- If no hours are listed for an attraction, use common sense (temples 6am-6pm, wildlife safaris 6am)\n"
         "- Include lunch ~12:30pm, dinner ~7:00pm\n"
         "- Each slot: time (HH:MM AM/PM), activity (short name), duration (~X hours or ~X min), notes (optional 10-word tip)\n"
         f"Trip days:\n" + "\n".join(days_summary) + "\n\n"

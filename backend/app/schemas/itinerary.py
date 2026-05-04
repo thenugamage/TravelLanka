@@ -18,6 +18,8 @@ class AttractionItem(MapPoint):
     id: int
     photo_url: Optional[str] = None
     category: Optional[str] = None
+    entry_fee_lkr: Optional[float] = None   # per person; None = free or unknown
+    opening_hours: Optional[List[str]] = None  # weekday_text from Google Places
 
 class HotelItem(MapPoint):
     id: Union[int, str]   # int from DB, str from StayEasy partner API
@@ -112,6 +114,7 @@ class UserProfile(BaseModel):
     travel_interests: List[str] = Field(default_factory=list)
     transport_preferences: List[str] = Field(default_factory=list)
     accommodation_type: Optional[str] = None
+    food_preferences: List[str] = Field(default_factory=list)
     already_at_start: Optional[bool] = None     # True = user is already at starting location, skip Day 1 hotel
     missing_fields: List[str] = Field(default_factory=list)
 

@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import difflib
+import json
 import logging
 import math
 from typing import Dict, List, Optional, Set, Tuple
@@ -8,7 +9,18 @@ from typing import Dict, List, Optional, Set, Tuple
 import requests
 from sqlalchemy.orm import Session
 
-from app.core.config import GOOGLE_MAP_BACKEND_KEY
+from app.core.config import (
+    FOOD_BUDGET_BUDGET_LKR,
+    FOOD_BUDGET_LUXURY_LKR,
+    FOOD_BUDGET_MID_LKR,
+    FUEL_EFFICIENCY_KM_PER_LITRE,
+    FUEL_PRICE_LKR_PER_LITRE,
+    GOOGLE_MAP_BACKEND_KEY,
+    RENTAL_CAR_PER_DAY_LKR,
+    RENTAL_SCOOTER_PER_DAY_LKR,
+    RENTAL_TUK_PER_DAY_LKR,
+    RENTAL_VAN_PER_DAY_LKR,
+)
 from app.services.stayeasy_client import StayEasyCache, fetch_all_hotels, pick_best
 from app.core.mvp import get_mvp_ids
 from app.models.attraction import Attraction
@@ -54,19 +66,54 @@ _TRANSPORT_MIN: Dict[str, float] = {
     "private transfer": 800.0,
 }
 
-# Fuel price constants (Lanka IOC / CPC petrol 92 octane, updated periodically)
-FUEL_PRICE_LKR_PER_LITRE: float = 317.0   # Petrol 92 – update when price changes
-FUEL_EFFICIENCY_KM_PER_LITRE: float = 12.0  # Average car economy
+# Fuel price read from config (env var FUEL_PRICE_LKR_PER_LITRE / FUEL_EFFICIENCY_KM_PER_LITRE)
 
 _PRIVATE_KEYWORDS = {"private", "car", "van", "vehicle", "own", "hire", "rental"}
 
-# Vehicle rental daily rates (LKR/day), including driver where noted
-_RENTAL_OPTIONS = [
-    {"vehicle_type": "Car (with driver)",    "price_per_day_lkr": 9000.0,  "notes": "AC sedan, driver included, fuel extra"},
-    {"vehicle_type": "Van / Minibus",        "price_per_day_lkr": 14000.0, "notes": "Seats 8-12, driver included, fuel extra"},
-    {"vehicle_type": "Scooter (self-drive)", "price_per_day_lkr": 2500.0,  "notes": "125cc, valid licence required, fuel extra"},
-    {"vehicle_type": "Tuk-tuk (hired)",      "price_per_day_lkr": 4500.0,  "notes": "Driver included, ideal for short trips"},
-]
+# Maps user food preferences (lowercase) to destination tag keywords.
+# Used to influence destination scoring so food-relevant places rank higher.
+_FOOD_TO_TAG_MAP: Dict[str, List[str]] = {
+    "seafood":         ["beach", "food", "fishing"],
+    "rice & curry":    ["food", "culture"],
+    "rice and curry":  ["food", "culture"],
+    "street food":     ["food", "city", "culture"],
+    "vegetarian":      ["food", "temple", "culture"],
+    "vegan":           ["food", "nature"],
+    "kottu":           ["food", "city"],
+    "hoppers":         ["food", "culture"],
+    "fine dining":     ["food", "city"],
+    "local sweets":    ["food", "culture"],
+    "tea":             ["tea", "nature", "food"],
+    "spicy":           ["food", "culture"],
+    "curry":           ["food", "culture"],
+}
+
+# Attraction name keywords that signal food-adjacent experiences.
+# A modest score boost encourages e.g. spice gardens, tea factories, markets.
+_FOOD_ATTRACTION_KEYWORDS = {
+    "spice", "spices", "tea", "plantation", "market", "bazaar",
+    "cooking", "cuisine", "food", "cinnamon", "pepper", "nutmeg",
+    "herb", "garden", "factory",
+}
+
+# Rental options built from config so rates can be updated via .env without code changes
+def _build_rental_options():
+    return [
+        {"vehicle_type": "Car (with driver)",    "price_per_day_lkr": RENTAL_CAR_PER_DAY_LKR,     "notes": "AC sedan, driver included, fuel extra"},
+        {"vehicle_type": "Van / Minibus",        "price_per_day_lkr": RENTAL_VAN_PER_DAY_LKR,     "notes": "Seats 8-12, driver included, fuel extra"},
+        {"vehicle_type": "Scooter (self-drive)", "price_per_day_lkr": RENTAL_SCOOTER_PER_DAY_LKR, "notes": "125cc, valid licence required, fuel extra"},
+        {"vehicle_type": "Tuk-tuk (hired)",      "price_per_day_lkr": RENTAL_TUK_PER_DAY_LKR,     "notes": "Driver included, ideal for short trips"},
+    ]
+
+
+def _food_rate_per_person_per_day(accommodation_type: Optional[str]) -> float:
+    """Returns realistic daily food budget per person based on accommodation tier."""
+    t = (accommodation_type or "").lower()
+    if any(w in t for w in ("luxury", "resort", "5 star", "boutique")):
+        return FOOD_BUDGET_LUXURY_LKR
+    if any(w in t for w in ("budget", "hostel", "cheap", "backpacker", "dorm")):
+        return FOOD_BUDGET_BUDGET_LKR
+    return FOOD_BUDGET_MID_LKR
 
 
 def _is_private_vehicle(transport_preferences: List[str]) -> bool:
@@ -203,8 +250,12 @@ def _select_hotel(
 
 
 def _select_attractions(
-    db: Session, dest_id: int, interests: List[str], count: int = 4,
+    db: Session,
+    dest_id: int,
+    interests: List[str],
+    count: int = 4,
     used_ids: Optional[Set[int]] = None,
+    food_preferences: Optional[List[str]] = None,
 ) -> List[AttractionItem]:
     atts = db.query(Attraction).filter(Attraction.destination_id == dest_id).all()
     if not atts:
@@ -213,11 +264,22 @@ def _select_attractions(
     if used_ids:
         atts = [a for a in atts if a.id not in used_ids]
 
+    has_food_prefs = bool(food_preferences)
+
     def score(a: Attraction) -> float:
         cat = (a.category or "").lower()
+        name = (a.name or "").lower()
+        s = float(a.rating or 0)
+
+        # Boost for matching travel interests
         if any(i.lower() in cat for i in interests):
-            return 10.0 + (a.rating or 0)
-        return float(a.rating or 0)
+            s += 10.0
+
+        # Boost for food-adjacent attractions when traveller has food preferences
+        if has_food_prefs and any(kw in name for kw in _FOOD_ATTRACTION_KEYWORDS):
+            s += 3.0
+
+        return s
 
     atts.sort(key=score, reverse=True)
     return [
@@ -228,6 +290,8 @@ def _select_attractions(
             lng=a.lng,
             photo_url=a.photo_url,
             category=a.category,
+            entry_fee_lkr=a.entry_fee_lkr,
+            opening_hours=json.loads(a.opening_hours_text) if a.opening_hours_text else None,
         )
         for a in atts[:count]
     ]
@@ -285,16 +349,23 @@ def _load_hotel_costs(
 
 
 def _load_interest_scores(
-    db: Session, allowed_ids: Set[int], interests: List[str]
+    db: Session,
+    allowed_ids: Set[int],
+    interests: List[str],
+    food_preferences: Optional[List[str]] = None,
 ) -> Dict[int, int]:
     """Interest tag-match count per destination, used to order CSP candidates."""
-    if not interests:
+    # Expand food preferences into tag keywords and merge with user interests
+    effective = list(interests)
+    for fp in (food_preferences or []):
+        effective.extend(_FOOD_TO_TAG_MAP.get(fp.lower(), ["food"]))
+    if not effective:
         return {d: 0 for d in allowed_ids}
     dests = (
         db.query(Destination).filter(Destination.id.in_(list(allowed_ids))).all()
     )
     return {
-        d.id: sum(1 for w in interests if w.lower() in (d.tags or "").lower())
+        d.id: sum(1 for w in effective if w.lower() in (d.tags or "").lower())
         for d in dests
     }
 
@@ -387,7 +458,7 @@ def recalculate_itinerary(
 
     # 7. Pre-load domain data for the CSP (hotel costs from StayEasy cache or DB)
     hotel_costs = _load_hotel_costs(db, allowed_ids, req.accommodation_type, id_to_name, stayeasy_cache)
-    interest_scores = _load_interest_scores(db, allowed_ids, req.interests)
+    interest_scores = _load_interest_scores(db, allowed_ids, req.interests, req.food_preferences)
 
     already_at_start = bool(getattr(req, "already_at_start", False))
 
@@ -432,29 +503,24 @@ def recalculate_itinerary(
         for i, did in enumerate(dest_ids)
         if not (i == 0 and already_at_start)
     )
-    fixed_expenses = transport_cost + total_hotel_cost
+    # 8b. Real food cost — rate per person per day based on accommodation tier
+    food_rate = _food_rate_per_person_per_day(req.accommodation_type)
+    food_per_person_per_day = food_rate
+    food_total = food_rate * req.days * req.group_size
 
-    available_for_living = effective_budget - fixed_expenses
-    absolute_survival = (
-        MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR * req.days * req.group_size
-    )
-
-    if available_for_living < absolute_survival:
+    # Validate: after hotels + transport, is there at least enough for minimum food?
+    minimum_food = MIN_SURVIVAL_COST_PER_DAY_PER_PERSON_LKR * req.days * req.group_size
+    available_after_fixed = effective_budget - (transport_cost + total_hotel_cost)
+    if available_after_fixed < minimum_food:
         raise BudgetViolationError(
             f"After hotels ({total_hotel_cost:,.0f} LKR) and transport "
             f"({transport_cost:,.0f} LKR), only "
-            f"{max(available_for_living, 0):,.0f} LKR remains — less than the "
-            f"minimum {absolute_survival:,.0f} LKR needed for food and activities "
-            f"over {req.days} days. "
+            f"{max(available_after_fixed, 0):,.0f} LKR remains — less than the "
+            f"minimum {minimum_food:,.0f} LKR needed for food over {req.days} days. "
             "Try increasing your budget or reducing the number of days."
         )
 
-    food_total = available_for_living * 0.6
-    activities_total = available_for_living * 0.4
-    food_per_day = food_total / req.days
-    act_per_day = activities_total / req.days
-
-    # 9. Build transport legs for the response (skip "stay" legs) — needed before day plans
+    # 9. Build transport legs for the response (skip "stay" legs)
     legs_out: List[ItineraryLeg] = [
         ItineraryLeg(
             from_place=(id_to_dest[leg.from_id].name if leg.from_id in id_to_dest else str(leg.from_id)),
@@ -467,9 +533,11 @@ def recalculate_itinerary(
         if leg.transport_type != "stay"
     ]
 
-    # 10. Build per-day plans
+    # 10. Build per-day plans — accumulate real entry fees as we go
     day_plans: List[ItineraryDay] = []
     used_att_ids: dict[int, set[int]] = {}
+    activities_total = 0.0
+
     for day_num, dest_id in enumerate(dest_ids, start=1):
         dest = id_to_dest.get(dest_id)
         # Skip hotel on Day 1 if user is already at the starting location
@@ -479,9 +547,19 @@ def recalculate_itinerary(
         else:
             hotel = _select_hotel(db, dest_id, req.accommodation_type, dest.name if dest else None, stayeasy_cache) if dest else None
             hotel_today = hotel_costs.get(dest_id, 5000.0)
+
         already_used = used_att_ids.get(dest_id, set())
-        all_atts = _select_attractions(db, dest_id, req.interests, used_ids=already_used) if dest else []
+        all_atts = _select_attractions(db, dest_id, req.interests, used_ids=already_used, food_preferences=req.food_preferences) if dest else []
         used_att_ids.setdefault(dest_id, set()).update(a.id for a in all_atts)
+
+        # Real entry fees for this day × group size
+        day_entry_fees = sum(
+            (a.entry_fee_lkr or 0.0) for a in all_atts
+        ) * req.group_size
+        activities_total += day_entry_fees
+
+        food_today = food_per_person_per_day * req.group_size
+
         day_plans.append(
             ItineraryDay(
                 day=day_num,
@@ -492,7 +570,7 @@ def recalculate_itinerary(
                 morning=all_atts[:2],
                 afternoon=all_atts[2:4],
                 evening="Explore local food and evening atmosphere.",
-                day_cost_lkr=hotel_today + food_per_day + act_per_day,
+                day_cost_lkr=round(hotel_today + food_today + day_entry_fees, 2),
             )
         )
 
@@ -520,21 +598,37 @@ def recalculate_itinerary(
             cost_lkr=actual_return_cost,
         )
 
-    # ── Phase 1 Fix: private vehicle fuel cost ────────────────────────────────
+    # ── Private vehicle fuel cost ─────────────────────────────────────────────
     use_private = _is_private_vehicle(getattr(req, "transport_preferences", None) or [])
     total_route_km = 0.0
     if use_private:
-        # Sum all leg distances (estimate via stored duration × assumed speed if dist not stored)
         for leg in csp_legs:
-            if leg.transport_type != "stay":
-                # Estimate km from duration (avg private speed 60 km/h)
+            if leg.transport_type == "stay":
+                continue
+            from_coords = dest_coords.get(leg.from_id)
+            to_coords   = dest_coords.get(leg.to_id)
+            if from_coords and to_coords:
+                # Haversine straight-line × 1.3 road-factor matches how the
+                # transport graph itself estimates distances.
+                straight_km = _haversine(from_coords[0], from_coords[1], to_coords[0], to_coords[1])
+                total_route_km += straight_km * 1.3
+            else:
+                # Coords missing (shouldn't happen for MVP destinations) — fall back.
                 total_route_km += leg.duration_hours * 60.0
         if include_return and actual_return_cost > 0:
             _, return_km = _get_driving_info(end_obj.lat, end_obj.lng, start_obj.lat, start_obj.lng)
             total_route_km += return_km
     fuel_cost_total = _fuel_cost(total_route_km) if use_private else 0.0
 
-    final_total = fixed_expenses + available_for_living + actual_return_cost + fuel_cost_total
+    # Real total: sum of every itemised cost — never inflated to consume the full budget
+    final_total = (
+        total_hotel_cost
+        + transport_cost
+        + food_total
+        + activities_total
+        + actual_return_cost
+        + fuel_cost_total
+    )
 
     breakdown = CostBreakdown(
         hotel_lkr=total_hotel_cost,
@@ -580,7 +674,7 @@ def recalculate_itinerary(
         unique_dest_names = list(dict.fromkeys(
             id_to_dest[did].name for did in dest_ids if did in id_to_dest
         ))
-        food_tip_list = generate_food_tips(unique_dest_names, req.budget_lkr, req.group_size)
+        food_tip_list = generate_food_tips(unique_dest_names, req.budget_lkr, req.group_size, req.food_preferences)
         dest_food_map = dict(zip(unique_dest_names, food_tip_list))
 
         # Time schedules
@@ -603,7 +697,7 @@ def recalculate_itinerary(
     except Exception:
         logger.warning("Guidance/food tips/schedule generation failed — skipping", exc_info=True)
 
-    # Build rental options (always shown so users can consider private vehicle)
+    # Build rental options from config-driven rates
     from app.schemas.itinerary import RentalOption
     rental_options = [
         RentalOption(
@@ -612,7 +706,7 @@ def recalculate_itinerary(
             total_lkr=round(r["price_per_day_lkr"] * req.days, 2),
             notes=r["notes"],
         )
-        for r in _RENTAL_OPTIONS
+        for r in _build_rental_options()
     ]
 
     return GenerateItineraryResponse(

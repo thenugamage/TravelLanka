@@ -1,4 +1,4 @@
-from fastapi import APIRouter, Depends, HTTPException
+from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
@@ -6,6 +6,7 @@ from app.models.destination import Destination
 from app.models.hotel import Hotel
 from app.models.attraction import Attraction
 from app.schemas.destination import DestinationOut, HotelOut, AttractionOut
+from app.services.places_service import enrich_all_places, enrich_destination
 
 router = APIRouter(prefix="/destinations", tags=["destinations"])
 
@@ -51,3 +52,26 @@ def list_attractions_for_destination(destination_id: int, db: Session = Depends(
         .order_by(Attraction.rating.desc())
         .all()
     )
+
+
+@router.post("/enrich", summary="Enrich all destinations, hotels & attractions from Google Places")
+def enrich_places(background_tasks: BackgroundTasks, db: Session = Depends(get_db)):
+    """
+    Triggers a full Google Places enrichment pass in the background.
+    Fetches real photos, ratings, hotels, and attractions for every destination.
+    Requires GOOGLE_MAP_BACKEND_KEY to be set in server config.
+    """
+    background_tasks.add_task(enrich_all_places, db)
+    return {"status": "enrichment started in background"}
+
+
+@router.post("/{destination_id}/enrich", summary="Enrich a single destination from Google Places")
+def enrich_one(destination_id: int, db: Session = Depends(get_db)):
+    """Immediately enrich one destination (synchronous, for quick testing)."""
+    dest = db.query(Destination).filter(Destination.id == destination_id).first()
+    if not dest:
+        raise HTTPException(status_code=404, detail="Destination not found")
+    changed = enrich_destination(dest)
+    if changed:
+        db.commit()
+    return {"destination": dest.name, "updated": changed}
