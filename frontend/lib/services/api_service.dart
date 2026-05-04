@@ -357,6 +357,47 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  // ── Transport Comparison ─────────────────────────────────────────────────
+
+  /// GET /transport-edges/compare  →  TransportComparisonOut
+  static Future<Map<String, dynamic>> getTransportComparison({
+    required String fromName,
+    required String toName,
+  }) async {
+    final uri = Uri.parse('$_base/transport-edges/compare').replace(
+      queryParameters: {'from_name': fromName, 'to_name': toName},
+    );
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  // ── User Preferences ─────────────────────────────────────────────────────
+
+  /// GET /auth/me/preferences  →  UserPreferences
+  static Future<Map<String, dynamic>> getPreferences({required String token}) async {
+    final res = await http
+        .get(Uri.parse('$_base/auth/me/preferences'), headers: _authHeaders(token))
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// PATCH /auth/me/preferences  →  UserPreferences
+  static Future<Map<String, dynamic>> updatePreferences(
+    Map<String, dynamic> body, {
+    required String token,
+  }) async {
+    final res = await http
+        .patch(
+          Uri.parse('$_base/auth/me/preferences'),
+          headers: _authHeaders(token),
+          body: jsonEncode(body),
+        )
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
   // ── Health ────────────────────────────────────────────────────────────────
 
   static Future<bool> ping() async {

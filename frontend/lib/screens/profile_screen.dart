@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/locale_service.dart';
 import '../main.dart' show themeNotifier, saveThemePref;
 import 'landing_page.dart';
+import 'travel_preferences_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -73,14 +76,15 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ── Edit name dialog ──────────────────────────────────────────────────────
 
   Future<void> _editName() async {
+    final loc = AppLocalizations.of(context);
     final ctrl = TextEditingController(text: _fullName);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => _InputDialog(
-        title: 'Display Name',
+        title: loc.displayName,
         controller: ctrl,
-        hint: 'Your name',
-        actionLabel: 'Save',
+        hint: loc.displayName,
+        actionLabel: loc.save,
       ),
     );
     if (confirmed != true || !mounted) return;
@@ -131,25 +135,26 @@ class _ProfileScreenState extends State<ProfileScreen> {
   // ── Delete account ────────────────────────────────────────────────────────
 
   Future<void> _deleteAccount() async {
+    final loc = AppLocalizations.of(context);
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
         backgroundColor: const Color(0xFF1A2035),
         shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-        title: const Text('Delete account?',
-            style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
-        content: const Text(
-          'This will permanently delete your account and all saved trips. This cannot be undone.',
-          style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13, height: 1.5),
+        title: Text(loc.deleteAccountTitle,
+            style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
+        content: Text(
+          loc.deleteAccountConfirm,
+          style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 13, height: 1.5),
         ),
         actions: [
           TextButton(
             onPressed: () => Navigator.pop(context, false),
-            child: const Text('Cancel', style: TextStyle(color: Color(0xFF888888))),
+            child: Text(loc.cancel, style: const TextStyle(color: Color(0xFF888888))),
           ),
           TextButton(
             onPressed: () => Navigator.pop(context, true),
-            child: const Text('Delete', style: TextStyle(color: Colors.redAccent)),
+            child: Text(loc.delete, style: const TextStyle(color: Colors.redAccent)),
           ),
         ],
       ),
@@ -210,6 +215,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   PreferredSizeWidget _buildAppBar() {
+    final loc = AppLocalizations.of(context);
     return AppBar(
       backgroundColor: const Color(0xFF141115),
       elevation: 0,
@@ -218,9 +224,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
         icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF33A1FD), size: 18),
         onPressed: () => Navigator.pop(context),
       ),
-      title: const Text(
-        'Profile',
-        style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16, fontWeight: FontWeight.w700),
+      title: Text(
+        loc.profile,
+        style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 16, fontWeight: FontWeight.w700),
       ),
       bottom: PreferredSize(
         preferredSize: const Size.fromHeight(1),
@@ -260,6 +266,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildBody() {
+    final loc = AppLocalizations.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.fromLTRB(20, 28, 20, 48),
       child: Column(
@@ -267,25 +274,25 @@ class _ProfileScreenState extends State<ProfileScreen> {
         children: [
           _buildAvatar(),
           const SizedBox(height: 32),
-          _sectionLabel('Account'),
+          _sectionLabel(loc.account),
           const SizedBox(height: 10),
           _buildInfoTile(
             icon: Icons.person_outline,
-            label: 'Display Name',
-            value: _fullName.isEmpty ? 'Not set' : _fullName,
+            label: loc.displayName,
+            value: _fullName.isEmpty ? loc.notSet : _fullName,
             onTap: _editName,
             trailingIcon: Icons.edit_outlined,
           ),
           _buildInfoTile(
             icon: Icons.email_outlined,
-            label: 'Email',
+            label: loc.emailLabel,
             value: _email,
           ),
           if (!_isOAuthUser) ...[
             const SizedBox(height: 8),
             _buildInfoTile(
               icon: Icons.lock_outline,
-              label: 'Password',
+              label: loc.passwordLabel,
               value: '••••••••',
               onTap: _changePassword,
               trailingIcon: Icons.chevron_right,
@@ -296,16 +303,20 @@ class _ProfileScreenState extends State<ProfileScreen> {
               padding: const EdgeInsets.only(top: 8),
               child: _buildInfoTile(
                 icon: Icons.account_circle_outlined,
-                label: 'Sign-in method',
+                label: loc.signInMethod,
                 value: 'Google',
               ),
             ),
           const SizedBox(height: 24),
-          _sectionLabel('Appearance'),
+          _sectionLabel(loc.appearance),
           const SizedBox(height: 10),
           _buildAppearanceToggle(),
+          const SizedBox(height: 12),
+          _buildLanguagePicker(),
+          const SizedBox(height: 12),
+          _buildTravelPreferencesTile(),
           const SizedBox(height: 24),
-          _sectionLabel('Stats'),
+          _sectionLabel(loc.stats),
           const SizedBox(height: 10),
           _buildStatCard(),
           const SizedBox(height: 32),
@@ -313,6 +324,182 @@ class _ProfileScreenState extends State<ProfileScreen> {
           const SizedBox(height: 16),
           _buildDangerZone(),
         ],
+      ),
+    );
+  }
+
+  // ── Language picker ───────────────────────────────────────────────────────
+
+  Widget _buildLanguagePicker() {
+    final loc = AppLocalizations.of(context);
+    final code = LocaleService.instance.locale.languageCode;
+    final name = code == 'si' ? loc.langSi : code == 'ta' ? loc.langTa : loc.langEn;
+    return GestureDetector(
+      onTap: _showLanguagePicker,
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A2035),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: const Color(0xFF2176FF).withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.language, color: Color(0xFF33A1FD), size: 18),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(loc.appLanguage,
+                      style: const TextStyle(
+                          color: Color(0xFF888888), fontSize: 11)),
+                  const SizedBox(height: 2),
+                  Text(name,
+                      style: const TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right,
+                color: Color(0xFF444444), size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildTravelPreferencesTile() {
+    final loc = AppLocalizations.of(context);
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const TravelPreferencesScreen()),
+      ),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1A2035),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+              color: const Color(0xFF2176FF).withValues(alpha: 0.2)),
+        ),
+        child: Row(
+          children: [
+            const Icon(Icons.tune, color: Color(0xFF33A1FD), size: 18),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(loc.travelPreferences,
+                      style: const TextStyle(
+                          color: Color(0xFF888888), fontSize: 11)),
+                  const SizedBox(height: 2),
+                  Text(loc.travelPreferences,
+                      style: const TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right,
+                color: Color(0xFF444444), size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  void _showLanguagePicker() {
+    final loc = AppLocalizations.of(context);
+    final langs = [
+      ('en', '🇬🇧', loc.langEn),
+      ('si', '🇱🇰', loc.langSi),
+      ('ta', '🇮🇳', loc.langTa),
+    ];
+    showModalBottomSheet<void>(
+      context: context,
+      backgroundColor: const Color(0xFF1A2035),
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      ),
+      builder: (_) => StatefulBuilder(
+        builder: (ctx, setModalState) => Padding(
+          padding: const EdgeInsets.fromLTRB(20, 16, 20, 32),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: Colors.white24,
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 16),
+              Text(loc.appLanguage,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700)),
+              const SizedBox(height: 16),
+              ...langs.map((l) => _langOption(l.$1, l.$2, l.$3)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _langOption(String code, String flag, String name) {
+    final selected =
+        LocaleService.instance.locale.languageCode == code;
+    return GestureDetector(
+      onTap: () {
+        LocaleService.instance.setLocale(Locale(code));
+        Navigator.pop(context);
+      },
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: selected
+              ? const Color(0xFF2176FF).withValues(alpha: 0.15)
+              : const Color(0xFF0E1320),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+            color: selected
+                ? const Color(0xFF2176FF).withValues(alpha: 0.60)
+                : Colors.white.withValues(alpha: 0.07),
+          ),
+        ),
+        child: Row(
+          children: [
+            Text(flag, style: const TextStyle(fontSize: 22)),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Text(name,
+                  style: const TextStyle(
+                      color: Colors.white,
+                      fontSize: 14,
+                      fontWeight: FontWeight.w500)),
+            ),
+            if (selected)
+              const Icon(Icons.check_circle,
+                  color: Color(0xFF33A1FD), size: 18),
+          ],
+        ),
       ),
     );
   }
@@ -430,6 +617,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildStatCard() {
+    final loc = AppLocalizations.of(context);
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
       decoration: BoxDecoration(
@@ -460,9 +648,9 @@ class _ProfileScreenState extends State<ProfileScreen> {
                   fontWeight: FontWeight.w800,
                 ),
               ),
-              const Text(
-                'Saved trips',
-                style: TextStyle(color: Color(0xFF888888), fontSize: 12),
+              Text(
+                loc.savedTripsLabel,
+                style: const TextStyle(color: Color(0xFF888888), fontSize: 12),
               ),
             ],
           ),
@@ -475,6 +663,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
       builder: (context, mode, _) {
+        final loc = AppLocalizations.of(context);
         final isDark = mode == ThemeMode.dark;
         return Container(
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
@@ -495,11 +684,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    const Text('Theme',
-                        style: TextStyle(color: Color(0xFF888888), fontSize: 11)),
+                    Text(loc.theme,
+                        style: const TextStyle(color: Color(0xFF888888), fontSize: 11)),
                     const SizedBox(height: 2),
                     Text(
-                      isDark ? 'Dark mode' : 'Light mode',
+                      isDark ? loc.darkMode : loc.lightMode,
                       style: const TextStyle(
                           color: Color(0xFFFDFFFC),
                           fontSize: 14,
@@ -526,6 +715,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildSignOutButton() {
+    final loc = AppLocalizations.of(context);
     return GestureDetector(
       onTap: _logout,
       child: Container(
@@ -536,14 +726,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
           borderRadius: BorderRadius.circular(14),
           border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.4)),
         ),
-        child: const Row(
+        child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(Icons.logout, color: Color(0xFF33A1FD), size: 18),
-            SizedBox(width: 8),
+            const Icon(Icons.logout, color: Color(0xFF33A1FD), size: 18),
+            const SizedBox(width: 8),
             Text(
-              'Sign Out',
-              style: TextStyle(
+              loc.signOut,
+              style: const TextStyle(
                   color: Color(0xFF33A1FD), fontSize: 14, fontWeight: FontWeight.w600),
             ),
           ],
@@ -553,10 +743,11 @@ class _ProfileScreenState extends State<ProfileScreen> {
   }
 
   Widget _buildDangerZone() {
+    final loc = AppLocalizations.of(context);
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        _sectionLabel('Danger Zone'),
+        _sectionLabel(loc.dangerZone),
         const SizedBox(height: 10),
         GestureDetector(
           onTap: _deleteAccount,
@@ -568,14 +759,14 @@ class _ProfileScreenState extends State<ProfileScreen> {
               borderRadius: BorderRadius.circular(14),
               border: Border.all(color: Colors.redAccent.withValues(alpha: 0.4)),
             ),
-            child: const Row(
+            child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(Icons.delete_forever_outlined, color: Colors.redAccent, size: 18),
-                SizedBox(width: 8),
+                const Icon(Icons.delete_forever_outlined, color: Colors.redAccent, size: 18),
+                const SizedBox(width: 8),
                 Text(
-                  'Delete Account',
-                  style: TextStyle(
+                  loc.deleteAccount,
+                  style: const TextStyle(
                       color: Colors.redAccent, fontSize: 14, fontWeight: FontWeight.w600),
                 ),
               ],
@@ -632,7 +823,8 @@ class _InputDialog extends StatelessWidget {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel', style: TextStyle(color: Color(0xFF888888))),
+          child: Text(AppLocalizations.of(context).cancel,
+              style: const TextStyle(color: Color(0xFF888888))),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
@@ -659,24 +851,25 @@ class _PasswordDialogState extends State<_PasswordDialog> {
 
   @override
   Widget build(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return AlertDialog(
       backgroundColor: const Color(0xFF1A2035),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
-      title: const Text('Change Password',
-          style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
+      title: Text('${loc.passwordLabel} →',
+          style: const TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
       content: Column(
         mainAxisSize: MainAxisSize.min,
         children: [
           _field(
             ctrl: widget.currentCtrl,
-            hint: 'Current password',
+            hint: loc.passwordLabel,
             obscure: !_showCurrent,
             toggle: () => setState(() => _showCurrent = !_showCurrent),
           ),
           const SizedBox(height: 12),
           _field(
             ctrl: widget.newCtrl,
-            hint: 'New password (min 8 chars)',
+            hint: '${loc.passwordLabel} (min 8)',
             obscure: !_showNew,
             toggle: () => setState(() => _showNew = !_showNew),
           ),
@@ -685,12 +878,12 @@ class _PasswordDialogState extends State<_PasswordDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context, false),
-          child: const Text('Cancel', style: TextStyle(color: Color(0xFF888888))),
+          child: Text(loc.cancel, style: const TextStyle(color: Color(0xFF888888))),
         ),
         TextButton(
           onPressed: () => Navigator.pop(context, true),
-          child: const Text('Update',
-              style: TextStyle(color: Color(0xFF33A1FD), fontWeight: FontWeight.w600)),
+          child: Text(loc.update,
+              style: const TextStyle(color: Color(0xFF33A1FD), fontWeight: FontWeight.w600)),
         ),
       ],
     );

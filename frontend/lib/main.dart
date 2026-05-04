@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'l10n/app_localizations.dart';
 import 'screens/landing_page.dart';
 import 'screens/home_screen.dart';
 import 'services/auth_service.dart';
+import 'services/locale_service.dart';
 import 'services/location_service.dart';
+import 'services/preferences_service.dart';
 
 // Global theme notifier — update this to switch theme app-wide.
 final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.dark);
@@ -23,7 +26,9 @@ Future<void> saveThemePref(bool isDark) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _loadThemePref();
-  await LocationService.instance.init(); // restore last known GPS position
+  await LocationService.instance.init();
+  await LocaleService.instance.init();
+  await PreferencesService.instance.init();
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,
@@ -78,13 +83,19 @@ class TravelLankaApp extends StatelessWidget {
   Widget build(BuildContext context) {
     return ValueListenableBuilder<ThemeMode>(
       valueListenable: themeNotifier,
-      builder: (_, mode, _) => MaterialApp(
-        title: 'TravelLanka',
-        debugShowCheckedModeBanner: false,
-        themeMode: mode,
-        theme: _lightTheme,
-        darkTheme: _darkTheme,
-        home: const _AuthGate(),
+      builder: (_, mode, _) => ListenableBuilder(
+        listenable: LocaleService.instance,
+        builder: (_, _) => MaterialApp(
+          title: 'TravelLanka',
+          debugShowCheckedModeBanner: false,
+          themeMode: mode,
+          theme: _lightTheme,
+          darkTheme: _darkTheme,
+          locale: LocaleService.instance.locale,
+          localizationsDelegates: AppLocalizations.localizationsDelegates,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: const _AuthGate(),
+        ),
       ),
     );
   }

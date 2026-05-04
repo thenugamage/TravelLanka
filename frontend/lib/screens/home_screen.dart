@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
 import 'chat_screen.dart';
@@ -12,6 +13,8 @@ import 'plan_trip_screen.dart';
 import 'profile_screen.dart';
 import 'saved_trips_screen.dart';
 import 'smart_planner_screen.dart';
+import 'weather_screen.dart';
+import 'distance_calculator_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -140,6 +143,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildBody() {
+    final loc = AppLocalizations.of(context);
     return SingleChildScrollView(
       padding: const EdgeInsets.symmetric(horizontal: 20),
       child: Column(
@@ -153,9 +157,9 @@ class _HomeScreenState extends State<HomeScreen> {
           const SizedBox(height: 12),
           _buildSmartPlannerBanner(),
           const SizedBox(height: 20),
-          const Text(
-            'Quick Actions',
-            style: TextStyle(
+          Text(
+            loc.quickActions.toUpperCase(),
+            style: const TextStyle(
               color: Color(0xFFCCCCCC),
               fontSize: 13,
               fontWeight: FontWeight.w600,
@@ -171,6 +175,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildWelcomeCard() {
+    final loc = AppLocalizations.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
@@ -187,9 +192,9 @@ class _HomeScreenState extends State<HomeScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Text(
-                'Welcome back,',
-                style: TextStyle(
+              Text(
+                loc.welcomeBack,
+                style: const TextStyle(
                   color: Color(0xFFCCCCCC),
                   fontSize: 15,
                 ),
@@ -204,9 +209,9 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(height: 14),
-              const Text(
-                'Ready to explore Sri Lanka? Plan your perfect trip.',
-                style: TextStyle(
+              Text(
+                loc.homeSubtitle,
+                style: const TextStyle(
                   color: Color(0xFFE6E6E6),
                   fontSize: 13,
                   height: 1.5,
@@ -222,7 +227,8 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildLocationCard() {
     return ListenableBuilder(
       listenable: LocationService.instance,
-      builder: (_, _) {
+      builder: (ctx, _) {
+        final strings = AppLocalizations.of(ctx);
         final loc = LocationService.instance.state;
         final isRequesting = loc.status == LocationStatus.requesting;
         final hasLocation = loc.hasLocation;
@@ -272,7 +278,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          hasLocation ? 'You are here' : 'Location unknown',
+                          hasLocation ? strings.yourLocation : strings.locationUnknown,
                           style: TextStyle(
                             color: accent,
                             fontSize: 11,
@@ -284,7 +290,7 @@ class _HomeScreenState extends State<HomeScreen> {
                         Text(
                           hasLocation
                               ? loc.displayName
-                              : loc.error ?? 'Tap to detect your location',
+                              : loc.error ?? strings.detect,
                           style: const TextStyle(
                               color: Color(0xFFCCCCCC), fontSize: 12),
                           maxLines: 1,
@@ -322,7 +328,7 @@ class _HomeScreenState extends State<HomeScreen> {
                             Icon(Icons.place_outlined,
                                 color: accent, size: 13),
                             const SizedBox(width: 4),
-                            Text('Nearby',
+                            Text(strings.nearby,
                                 style: TextStyle(
                                     color: accent,
                                     fontSize: 11,
@@ -349,7 +355,7 @@ class _HomeScreenState extends State<HomeScreen> {
                                   .withValues(alpha: 0.4)),
                         ),
                         child: Text(
-                          isRequesting ? 'Detecting…' : 'Detect',
+                          isRequesting ? strings.detecting : strings.detect,
                           style: const TextStyle(
                               color: Color(0xFF33A1FD),
                               fontSize: 11,
@@ -367,6 +373,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildDayOutBanner() {
+    final loc = AppLocalizations.of(context);
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
@@ -413,9 +420,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Plan a Day Out',
-                        style: TextStyle(
+                      Text(
+                        loc.planADayOut,
+                        style: const TextStyle(
                           color: Color(0xFFFDFFFC),
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -423,7 +430,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Perfect for a quick spontaneous local adventure',
+                        loc.planDayOutDesc,
                         style: TextStyle(
                           color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
                           fontSize: 12,
@@ -446,6 +453,7 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildSmartPlannerBanner() {
+    final loc = AppLocalizations.of(context);
     return GestureDetector(
       onTap: () => Navigator.push(
         context,
@@ -492,9 +500,9 @@ class _HomeScreenState extends State<HomeScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      const Text(
-                        'Smart Day Planner',
-                        style: TextStyle(
+                      Text(
+                        loc.smartDayPlanner,
+                        style: const TextStyle(
                           color: Color(0xFFFDFFFC),
                           fontSize: 15,
                           fontWeight: FontWeight.w700,
@@ -502,7 +510,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       const SizedBox(height: 3),
                       Text(
-                        'Weather-aware plan with real-time places & food',
+                        loc.smartPlannerDesc,
                         style: TextStyle(
                           color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
                           fontSize: 12,
@@ -525,30 +533,51 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildQuickActions() {
+    final loc = AppLocalizations.of(context);
+    void push(Widget w) =>
+        Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     final actions = [
       _ActionItem(
         icon: Icons.map_outlined,
-        label: 'Plan Trip',
+        label: loc.planTrip,
         color: const Color(0xFF2176FF),
         glowColor: const Color(0xFF2176FF),
+        onTap: () => push(const PlanTripScreen()),
       ),
       _ActionItem(
         icon: Icons.chat_bubble_outline,
-        label: 'AI Chat',
+        label: loc.aiChat,
         color: const Color(0xFF33A1FD),
         glowColor: const Color(0xFF33A1FD),
+        onTap: () => push(const ChatScreen()),
       ),
       _ActionItem(
         icon: Icons.bookmark_outline,
-        label: 'Saved',
+        label: loc.savedLabel,
         color: const Color(0xFF40C9A2),
         glowColor: const Color(0xFF40C9A2),
+        onTap: () => push(const SavedTripsScreen()),
       ),
       _ActionItem(
         icon: Icons.explore_outlined,
-        label: 'Explore',
+        label: loc.explore,
         color: const Color(0xFFA3F7B5),
         glowColor: const Color(0xFF40C9A2),
+        onTap: () => push(const ExploreScreen()),
+      ),
+      _ActionItem(
+        icon: Icons.wb_cloudy_outlined,
+        label: loc.weatherLabel,
+        color: const Color(0xFF33A1FD),
+        glowColor: const Color(0xFF2176FF),
+        onTap: () => push(const WeatherScreen()),
+      ),
+      _ActionItem(
+        icon: Icons.route_outlined,
+        label: loc.routeCalc,
+        color: const Color(0xFFFFBE0B),
+        glowColor: const Color(0xFFFFBE0B),
+        onTap: () => push(const DistanceCalculatorScreen()),
       ),
     ];
 
@@ -565,22 +594,7 @@ class _HomeScreenState extends State<HomeScreen> {
 
   Widget _buildActionCard(_ActionItem item) {
     return GestureDetector(
-      onTap: () {
-        switch (item.label) {
-          case 'Plan Trip':
-            Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const PlanTripScreen()));
-          case 'AI Chat':
-            Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ChatScreen()));
-          case 'Saved':
-            Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const SavedTripsScreen()));
-          case 'Explore':
-            Navigator.push(context,
-                MaterialPageRoute(builder: (_) => const ExploreScreen()));
-        }
-      },
+      onTap: item.onTap,
       child: ClipRRect(
         borderRadius: BorderRadius.circular(22),
         child: BackdropFilter(
@@ -634,10 +648,12 @@ class _ActionItem {
   final String label;
   final Color color;
   final Color glowColor;
+  final VoidCallback onTap;
   const _ActionItem({
     required this.icon,
     required this.label,
     required this.color,
     required this.glowColor,
+    required this.onTap,
   });
 }

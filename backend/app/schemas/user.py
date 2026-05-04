@@ -1,5 +1,5 @@
 from pydantic import BaseModel, EmailStr, Field
-from typing import Optional
+from typing import List, Optional
 
 
 # --- Request Schemas ---
@@ -47,3 +47,19 @@ class Token(BaseModel):
 class TokenData(BaseModel):
     """Decoded token payload."""
     email: Optional[str] = None
+
+
+# --- Preferences Schemas ---
+
+class UserPreferences(BaseModel):
+    """Travel preference defaults persisted per user."""
+    start_location: Optional[str] = "Colombo"
+    days: Optional[int] = 3
+    budget_lkr: Optional[float] = 50000
+    group_size: Optional[int] = 1
+    pace: Optional[str] = "moderate"
+    accommodation: Optional[str] = "mid-range"
+    interests: Optional[List[str]] = ["Cultural"]
+    food_prefs: Optional[List[str]] = []
+    transport_prefs: Optional[List[str]] = []
+    return_to_start: Optional[bool] = True

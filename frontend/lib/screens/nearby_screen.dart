@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 
 // ── Entry point ───────────────────────────────────────────────────────────────
@@ -157,6 +158,7 @@ class _NearbyScreenState extends State<NearbyScreen>
   }
 
   PreferredSizeWidget _buildAppBar() {
+    final loc = AppLocalizations.of(context);
     return AppBar(
       backgroundColor: const Color(0xFF141115),
       elevation: 0,
@@ -169,8 +171,8 @@ class _NearbyScreenState extends State<NearbyScreen>
       title: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Text('Nearby',
-              style: TextStyle(
+          Text(loc.nearbyTitle,
+              style: const TextStyle(
                   color: Color(0xFFFDFFFC),
                   fontSize: 15,
                   fontWeight: FontWeight.w700)),

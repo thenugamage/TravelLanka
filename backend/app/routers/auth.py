@@ -12,7 +12,7 @@ from app.core import config
 from app.core.db import get_db
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
-from app.schemas.user import Token, TokenData, UserCreate, UserOut, UpdateProfileRequest
+from app.schemas.user import Token, TokenData, UserCreate, UserOut, UpdateProfileRequest, UserPreferences
 
 router = APIRouter()
 
@@ -264,3 +264,37 @@ def delete_me(
 ):
     db.delete(current_user)
     db.commit()
+
+
+# ---------------------------------------------------------------------------
+# GET /auth/me/preferences  and  PATCH /auth/me/preferences
+# ---------------------------------------------------------------------------
+
+@router.get(
+    "/me/preferences",
+    response_model=UserPreferences,
+    summary="Get the current user's travel preferences",
+)
+def get_preferences(
+    current_user: Annotated[User, Depends(get_current_active_user)],
+):
+    prefs = current_user.preferences or {}
+    return UserPreferences(**prefs)
+
+
+@router.patch(
+    "/me/preferences",
+    response_model=UserPreferences,
+    summary="Update the current user's travel preferences",
+)
+def update_preferences(
+    body: UserPreferences,
+    current_user: Annotated[User, Depends(get_current_active_user)],
+    db: Session = Depends(get_db),
+):
+    existing = current_user.preferences or {}
+    merged = {**existing, **body.model_dump(exclude_unset=True)}
+    current_user.preferences = merged
+    db.commit()
+    db.refresh(current_user)
+    return UserPreferences(**(current_user.preferences or {}))

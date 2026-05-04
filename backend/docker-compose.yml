@@ -1,35 +1,17 @@
 services:
-  # db:
-  #   image: postgres:16
-  #   container_name: travellanka_db
-  #   environment:
-  #     POSTGRES_USER: travellanka
-  #     POSTGRES_PASSWORD: travellanka
-  #     POSTGRES_DB: travellanka
-  #   ports:
-  #     - "5432:5432"
-  #   volumes:
-  #     - travellanka_pgdata:/var/lib/postgresql/data
-
   api:
     build: .
     container_name: travellanka_api
     env_file:
-      - ../.env # ← root-level .env with all API keys
+      - ../.env
     environment:
-      # Use .env via interpolation or fallback to local docker db
-      DATABASE_URL: ${DATABASE_URL:-postgresql+psycopg://travellanka:travellanka@db:5432/travellanka}
       ENV: dev
     ports:
       - "8000:8000"
-    depends_on:
-      - db
     volumes:
       - ./app:/app/app
       - ./alembic:/app/alembic
       - ./alembic.ini:/app/alembic.ini
       - ./data:/app/data
       - ./scripts:/app/scripts
-
-volumes:
-  travellanka_pgdata:
+      - ./global-bundle.pem:/app/global-bundle.pem

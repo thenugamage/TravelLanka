@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
 import '../widgets/itinerary_card.dart';
@@ -54,6 +56,7 @@ class _SavedTripsScreenState extends State<SavedTripsScreen> {
   }
 
   PreferredSizeWidget _buildAppBar() {
+    final loc = AppLocalizations.of(context);
     return AppBar(
       backgroundColor: const Color(0xFF141115),
       elevation: 0,
@@ -63,9 +66,9 @@ class _SavedTripsScreenState extends State<SavedTripsScreen> {
             color: Color(0xFF33A1FD), size: 18),
         onPressed: () => Navigator.pop(context),
       ),
-      title: const Text(
-        'Saved Trips',
-        style: TextStyle(
+      title: Text(
+        loc.savedTripsTitle,
+        style: const TextStyle(
           color: Color(0xFFFDFFFC),
           fontSize: 16,
           fontWeight: FontWeight.w700,
@@ -140,9 +143,9 @@ class _SavedTripsScreenState extends State<SavedTripsScreen> {
                     color: Color(0xFF40C9A2), size: 32),
               ),
               const SizedBox(height: 18),
-              const Text(
-                'No saved trips yet',
-                style: TextStyle(
+              Text(
+                AppLocalizations.of(context).noSavedTrips,
+                style: const TextStyle(
                     color: Color(0xFFFDFFFC),
                     fontSize: 16,
                     fontWeight: FontWeight.w700),
@@ -247,12 +250,60 @@ class _SavedTripsScreenState extends State<SavedTripsScreen> {
                 ],
               ),
             ),
+            // Share summary directly from the list
+            GestureDetector(
+              onTap: () => Share.share(
+                _buildSummaryShareText(
+                  days: days,
+                  start: start,
+                  total: total,
+                  remaining: remaining,
+                  createdAt: createdAt,
+                ),
+                subject: 'My $days-Day Sri Lanka Trip — TravelLanka',
+              ),
+              child: Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 4),
+                child: Icon(
+                  Icons.ios_share_outlined,
+                  color: const Color(0xFF33A1FD).withValues(alpha: 0.7),
+                  size: 18,
+                ),
+              ),
+            ),
+            const SizedBox(width: 2),
             const Icon(Icons.chevron_right,
                 color: Color(0xFF444444), size: 20),
           ],
         ),
       ),
     );
+  }
+
+  String _buildSummaryShareText({
+    required int days,
+    required String start,
+    required double total,
+    required double remaining,
+    required String createdAt,
+  }) {
+    final isOver = remaining < 0;
+    final buf = StringBuffer();
+    buf.writeln('🗺️ My $days-Day Sri Lanka Trip from $start');
+    buf.writeln('━' * 36);
+    buf.writeln('💰 Total: LKR ${_fmt(total)}');
+    if (isOver) {
+      buf.writeln('⚠️  Over budget by LKR ${_fmt(remaining.abs())}');
+    } else {
+      buf.writeln('✅ LKR ${_fmt(remaining)} remaining');
+    }
+    if (createdAt.isNotEmpty) {
+      buf.writeln('📅 Planned on ${_formatDate(createdAt)}');
+    }
+    buf.writeln();
+    buf.writeln('━' * 36);
+    buf.write('Generated with TravelLanka 🇱🇰');
+    return buf.toString();
   }
 
   void _openDetail(int id) {
@@ -369,6 +420,19 @@ class _SavedTripDetailScreenState extends State<_SavedTripDetailScreen> {
               fontSize: 16,
               fontWeight: FontWeight.w700),
         ),
+        actions: [
+          if (_detail != null)
+            IconButton(
+              icon: const Icon(Icons.ios_share_outlined,
+                  color: Color(0xFF33A1FD), size: 20),
+              tooltip: 'Share itinerary',
+              onPressed: () => Share.share(
+                ItineraryCard.buildShareText(_detail!),
+                subject: 'My Sri Lanka Itinerary — TravelLanka',
+              ),
+            ),
+          const SizedBox(width: 4),
+        ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
           child: Container(

@@ -25,7 +25,7 @@ def upgrade():
                existing_type=sa.VARCHAR(length=80),
                type_=sa.String(length=100),
                existing_nullable=True)
-    op.drop_constraint(op.f('uq_attractions_name'), 'attractions', type_='unique')
+    op.execute("ALTER TABLE attractions DROP CONSTRAINT IF EXISTS uq_attractions_name")
     op.add_column('users', sa.Column('oauth_provider', sa.String(length=50), nullable=True))
     op.add_column('users', sa.Column('oauth_id', sa.String(length=255), nullable=True))
     op.alter_column('users', 'hashed_password',

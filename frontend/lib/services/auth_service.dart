@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
+import 'preferences_service.dart';
 
 class AuthService {
   static const _kToken = 'auth_token';
@@ -70,6 +71,7 @@ class AuthService {
     await p.remove(_kEmail);
     await p.remove(_kName);
     try { await _googleSignIn.signOut(); } catch (_) {}
+    await PreferencesService.instance.clear();
   }
 
   // ── Email / Password ──────────────────────────────────────────────────────

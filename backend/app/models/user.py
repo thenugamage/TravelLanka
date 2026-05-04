@@ -1,4 +1,4 @@
-from sqlalchemy import Boolean, Column, Integer, String
+from sqlalchemy import Boolean, Column, Integer, JSON, String
 from app.core.db import Base
 
 
@@ -14,3 +14,4 @@ class User(Base):
     is_active = Column(Boolean, default=True, nullable=False)
     oauth_provider = Column(String(50), nullable=True)     # "google" | None
     oauth_id = Column(String(255), nullable=True)          # Google sub ID
+    preferences = Column(JSON, nullable=True)              # travel preferences blob

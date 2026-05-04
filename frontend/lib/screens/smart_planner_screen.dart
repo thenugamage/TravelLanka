@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
 
@@ -172,15 +173,15 @@ class _SmartPlannerScreenState extends State<SmartPlannerScreen> {
             child: const Icon(Icons.auto_awesome, color: Colors.white, size: 14),
           ),
           const SizedBox(width: 10),
-          const Column(
+          Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Text('Smart Planner',
-                  style: TextStyle(
+              Text(AppLocalizations.of(context).smartDayPlanner,
+                  style: const TextStyle(
                       color: Color(0xFFFDFFFC),
                       fontSize: 15,
                       fontWeight: FontWeight.w700)),
-              Text('Weather-aware · Real-time data',
+              const Text('Weather-aware · Real-time data',
                   style: TextStyle(color: Color(0xFF888888), fontSize: 10)),
             ],
           ),

@@ -1,7 +1,10 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:share_plus/share_plus.dart';
 import '../services/api_service.dart';
 import '../services/location_service.dart';
+import '../services/preferences_service.dart';
 import '../widgets/itinerary_card.dart';
 
 class PlanTripScreen extends StatefulWidget {
@@ -71,6 +74,47 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   ];
 
   @override
+  void initState() {
+    super.initState();
+    _applyPrefs(PreferencesService.instance.prefs);
+  }
+
+  void _applyPrefs(TravelPrefs p) {
+    _days = p.days;
+    _budgetController.text = p.budgetLkr.toStringAsFixed(0);
+    _groupSize = p.groupSize;
+    _startLocation = p.startLocation;
+    _pace = p.pace;
+    _accommodation = p.accommodation;
+    _interests
+      ..clear()
+      ..addAll(p.interests);
+    _foodPrefs
+      ..clear()
+      ..addAll(p.foodPrefs);
+    _transportPrefs
+      ..clear()
+      ..addAll(p.transportPrefs);
+    _returnToStart = p.returnToStart;
+  }
+
+  Future<void> _savePrefs() async {
+    final budget = double.tryParse(_budgetController.text.replaceAll(',', '')) ?? 50000;
+    await PreferencesService.instance.save(TravelPrefs(
+      startLocation: _startLocation,
+      days: _days,
+      budgetLkr: budget,
+      groupSize: _groupSize,
+      pace: _pace,
+      accommodation: _accommodation,
+      interests: _interests.toList(),
+      foodPrefs: _foodPrefs.toList(),
+      transportPrefs: _transportPrefs.toList(),
+      returnToStart: _returnToStart,
+    ));
+  }
+
+  @override
   void dispose() {
     _budgetController.dispose();
     super.dispose();
@@ -110,6 +154,7 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
           _isLoading = false;
         });
         _scrollToResult();
+        unawaited(_savePrefs());
       }
     } on ApiException catch (e) {
       if (mounted) setState(() { _error = e.message; _isLoading = false; });
@@ -1050,6 +1095,41 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
               ),
             ),
             const Spacer(),
+            // Share button
+            GestureDetector(
+              onTap: () => Share.share(
+                ItineraryCard.buildShareText(_result!),
+                subject: 'My Sri Lanka Itinerary — TravelLanka',
+              ),
+              child: Container(
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF33A1FD).withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(20),
+                  border: Border.all(
+                    color: const Color(0xFF33A1FD).withValues(alpha: 0.5),
+                  ),
+                ),
+                child: const Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Icon(Icons.ios_share_outlined,
+                        color: Color(0xFF33A1FD), size: 14),
+                    SizedBox(width: 5),
+                    Text(
+                      'Share',
+                      style: TextStyle(
+                        color: Color(0xFF33A1FD),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+            const SizedBox(width: 8),
+            // Save button
             GestureDetector(
               onTap: _isSaving ? null : _save,
               child: Container(

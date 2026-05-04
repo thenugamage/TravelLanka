@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../l10n/app_localizations.dart';
 import '../services/api_service.dart';
 import 'nearby_screen.dart';
 
@@ -96,6 +97,7 @@ class _ExploreScreenState extends State<ExploreScreen> {
   }
 
   PreferredSizeWidget _buildAppBar() {
+    final loc = AppLocalizations.of(context);
     return AppBar(
       backgroundColor: const Color(0xFF141115),
       elevation: 0,
@@ -105,9 +107,9 @@ class _ExploreScreenState extends State<ExploreScreen> {
             color: Color(0xFF33A1FD), size: 18),
         onPressed: () => Navigator.pop(context),
       ),
-      title: const Text(
-        'Explore Sri Lanka',
-        style: TextStyle(
+      title: Text(
+        loc.exploreTitle,
+        style: const TextStyle(
           color: Color(0xFFFDFFFC),
           fontSize: 16,
           fontWeight: FontWeight.w700,

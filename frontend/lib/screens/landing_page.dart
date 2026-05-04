@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import 'sign_in_screen.dart';
 import 'sign_up_screen.dart';
 
@@ -30,7 +31,7 @@ class LandingPage extends StatelessWidget {
               const Spacer(flex: 3),
               _buildLogo(),
               const SizedBox(height: 14),
-              _buildTagline(),
+              _buildTagline(context),
               const Spacer(flex: 4),
               _buildButtons(context),
               const Spacer(flex: 2),
@@ -52,9 +53,9 @@ class LandingPage extends StatelessWidget {
     );
   }
 
-  Widget _buildTagline() {
+  Widget _buildTagline(BuildContext context) {
     return Text(
-      'Travel Like Never Before',
+      AppLocalizations.of(context).tagline,
       style: GoogleFonts.dancingScript(
         fontSize: 22,
         fontWeight: FontWeight.w500,
@@ -65,12 +66,13 @@ class LandingPage extends StatelessWidget {
   }
 
   Widget _buildButtons(BuildContext context) {
+    final loc = AppLocalizations.of(context);
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 60),
       child: Column(
         children: [
           _TealButton(
-            label: 'Sign In',
+            label: loc.signIn,
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SignInScreen()),
@@ -78,7 +80,7 @@ class LandingPage extends StatelessWidget {
           ),
           const SizedBox(height: 18),
           _TealButton(
-            label: 'Sign Up',
+            label: loc.signUp,
             onPressed: () => Navigator.push(
               context,
               MaterialPageRoute(builder: (_) => const SignUpScreen()),

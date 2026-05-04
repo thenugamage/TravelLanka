@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
+import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/api_service.dart';
 import 'home_screen.dart';
@@ -119,7 +120,7 @@ class _SignInScreenState extends State<SignInScreen> {
 
   Widget _buildTitle() {
     return Text(
-      'Sign In',
+      AppLocalizations.of(context).signIn,
       style: GoogleFonts.dancingScript(
         fontSize: 48,
         fontWeight: FontWeight.w700,
@@ -129,6 +130,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Widget _buildCard() {
+    final loc = AppLocalizations.of(context);
     return ClipRRect(
       borderRadius: BorderRadius.circular(28),
       child: BackdropFilter(
@@ -142,7 +144,7 @@ class _SignInScreenState extends State<SignInScreen> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              _buildFieldLabel('E-mail'),
+              _buildFieldLabel(loc.emailHint),
               const SizedBox(height: 10),
               _buildGlassTextField(
                 controller: _emailController,
@@ -150,7 +152,7 @@ class _SignInScreenState extends State<SignInScreen> {
                 keyboardType: TextInputType.emailAddress,
               ),
               const SizedBox(height: 22),
-              _buildFieldLabel('Password'),
+              _buildFieldLabel(loc.passwordHint),
               const SizedBox(height: 10),
               _buildGlassPasswordField(),
               const SizedBox(height: 28),
@@ -159,7 +161,7 @@ class _SignInScreenState extends State<SignInScreen> {
               _buildRegisterText(),
               const SizedBox(height: 26),
               _buildSocialButton(
-                label: _isGoogleLoading ? 'Signing in...' : 'Sign In with Google',
+                label: _isGoogleLoading ? '${loc.signIn}...' : loc.continueWithGoogle,
                 iconPath: 'assets/images/google_icon.svg',
                 onPressed: _isGoogleLoading ? null : _handleGoogleSignIn,
               ),
@@ -266,6 +268,7 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Widget _buildSignInButton() {
+    final loc = AppLocalizations.of(context);
     return GestureDetector(
       onTap: _isLoading ? null : _handleSignIn,
       child: ClipRRect(
@@ -302,9 +305,9 @@ class _SignInScreenState extends State<SignInScreen> {
                         color: Color(0xFF141115),
                       ),
                     )
-                  : const Text(
-                      'Sign In',
-                      style: TextStyle(
+                  : Text(
+                      loc.signIn,
+                      style: const TextStyle(
                         fontSize: 15,
                         fontWeight: FontWeight.w700,
                         color: Color(0xFF000000),
@@ -319,22 +322,20 @@ class _SignInScreenState extends State<SignInScreen> {
   }
 
   Widget _buildRegisterText() {
+    final loc = AppLocalizations.of(context);
     return GestureDetector(
       onTap: () => Navigator.pushReplacement(
         context,
         MaterialPageRoute(builder: (_) => const SignUpScreen()),
       ),
       child: RichText(
-        text: const TextSpan(
-          text: "Don't have an account: ",
-          style: TextStyle(
-            color: Color(0xFFFFFFFF),
-            fontSize: 13,
-          ),
+        text: TextSpan(
+          text: loc.dontHaveAccount,
+          style: const TextStyle(color: Color(0xFFFFFFFF), fontSize: 13),
           children: [
             TextSpan(
-              text: 'Register',
-              style: TextStyle(
+              text: loc.register,
+              style: const TextStyle(
                 color: Color(0xFF2AB2DB),
                 fontWeight: FontWeight.w700,
               ),
@@ -398,14 +399,14 @@ class _SignInScreenState extends State<SignInScreen> {
               color: const Color(0xFF141115).withValues(alpha: 0.75),
               borderRadius: BorderRadius.circular(30),
             ),
-            child: const Row(
+            child: Row(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(Icons.arrow_back, color: Color(0xFFCCCCCC), size: 16),
-                SizedBox(width: 8),
+                const Icon(Icons.arrow_back, color: Color(0xFFCCCCCC), size: 16),
+                const SizedBox(width: 8),
                 Text(
-                  'Back',
-                  style: TextStyle(
+                  AppLocalizations.of(context).back,
+                  style: const TextStyle(
                     color: Color(0xFFCCCCCC),
                     fontSize: 14,
                     fontWeight: FontWeight.w500,

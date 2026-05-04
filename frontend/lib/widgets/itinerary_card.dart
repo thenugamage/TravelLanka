@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
 import '../screens/itinerary_map_screen.dart';
 import '../services/api_service.dart';
+import 'transport_comparison_card.dart';
 
 class ItineraryCard extends StatefulWidget {
   final Map<String, dynamic> data;
@@ -11,6 +12,153 @@ class ItineraryCard extends StatefulWidget {
 
   @override
   State<ItineraryCard> createState() => _ItineraryCardState();
+
+  // ── Static share helpers (callable from outside) ───────────────────────────
+
+  /// Builds the full plain-text representation of an itinerary for sharing.
+  static String buildShareText(Map<String, dynamic> data) {
+    final days = data['days'] as List? ?? [];
+    final legs = data['legs'] as List? ?? [];
+    final returnLeg = data['return_leg'] as Map<String, dynamic>?;
+    final total = (data['total_cost_lkr'] as num?)?.toDouble() ?? 0;
+    final remaining = (data['remaining_budget_lkr'] as num?)?.toDouble() ?? 0;
+    final budget = total + remaining;
+    final pct = budget > 0 ? ((total / budget) * 100).round() : 0;
+    final breakdown = data['cost_breakdown'] as Map<String, dynamic>?;
+
+    final legLookup = <String, Map<String, dynamic>>{};
+    for (final leg in legs) {
+      final l = leg as Map<String, dynamic>;
+      legLookup['${l['from_place']}|${l['to_place']}'] = l;
+    }
+
+    final buf = StringBuffer();
+    buf.writeln('🗺️ My ${days.length}-Day Sri Lanka Itinerary');
+    buf.writeln('━' * 36);
+    buf.writeln();
+    final isOver = remaining < 0;
+    buf.writeln('💰 Total: LKR ${_fmtNum(total)}');
+    if (isOver) {
+      buf.writeln('⚠️  Over budget by LKR ${_fmtNum(remaining.abs())}');
+    } else {
+      buf.writeln('✅ ${_fmtNum(remaining)} LKR remaining  •  $pct% used');
+    }
+    buf.writeln();
+
+    for (int i = 0; i < days.length; i++) {
+      final day = days[i] as Map<String, dynamic>;
+      final base = day['base'] as String? ?? '';
+      final dayCost = (day['day_cost_lkr'] as num?)?.toDouble();
+
+      buf.write('📍 Day ${i + 1} — $base');
+      if (dayCost != null) buf.write('  (LKR ${_fmtNum(dayCost)})');
+      buf.writeln();
+
+      final hotel = day['hotel'] as Map<String, dynamic>?;
+      if (hotel != null) {
+        final name = hotel['name'] ?? '';
+        final rating = hotel['rating'];
+        final price = (hotel['price_per_night_lkr'] as num?)?.toDouble();
+        buf.write('   🏨 $name');
+        if (rating != null) buf.write('  ⭐ $rating');
+        if (price != null) buf.write('  •  LKR ${_fmtNum(price)}/night');
+        buf.writeln();
+      }
+
+      final morning = day['morning'] as List? ?? [];
+      if (morning.isNotEmpty) {
+        final names = morning.map((a) => (a as Map)['name'] ?? '').join(', ');
+        buf.writeln('   🌅 Morning: $names');
+      }
+
+      final afternoon = day['afternoon'] as List? ?? [];
+      if (afternoon.isNotEmpty) {
+        final names = afternoon.map((a) => (a as Map)['name'] ?? '').join(', ');
+        buf.writeln('   ☀️  Afternoon: $names');
+      }
+
+      final evening = day['evening'] as String?;
+      if (evening != null && evening.isNotEmpty) {
+        buf.writeln('   🌙 Evening: $evening');
+      }
+
+      final foodTips = day['food_tips'] as String?;
+      if (foodTips != null && foodTips.isNotEmpty) {
+        buf.writeln('   🍽️  Food: $foodTips');
+      }
+
+      final schedule = day['schedule'] as List?;
+      if (schedule != null && schedule.isNotEmpty) {
+        buf.writeln('   🕐 Schedule:');
+        for (final s in schedule) {
+          final slot = s as Map<String, dynamic>;
+          final time = slot['time'] as String? ?? '';
+          final activity = slot['activity'] as String? ?? '';
+          final duration = slot['duration'] as String? ?? '';
+          buf.write('      $time  $activity');
+          if (duration.isNotEmpty) buf.write(' ($duration)');
+          buf.writeln();
+        }
+      }
+
+      if (i < days.length - 1) {
+        final nextBase = (days[i + 1] as Map<String, dynamic>)['base'] as String? ?? '';
+        final leg = legLookup['$base|$nextBase'];
+        if (leg != null) {
+          final type = leg['transport_type'] ?? 'bus';
+          final hours = (leg['duration_hours'] as num?)?.toDouble() ?? 0;
+          final cost = (leg['cost_lkr'] as num?)?.toDouble() ?? 0;
+          final mins = (hours * 60).round();
+          final durLabel = mins < 60 ? '${mins}min' : '${hours.toStringAsFixed(1)}h';
+          buf.writeln('   🚌 To $nextBase: $type  •  $durLabel  •  LKR ${_fmtNum(cost)}');
+        }
+      }
+      buf.writeln();
+    }
+
+    if (returnLeg != null) {
+      final from = returnLeg['from_place'] ?? '';
+      final to = returnLeg['to_place'] ?? '';
+      final type = returnLeg['transport_type'] ?? 'bus';
+      final hours = (returnLeg['duration_hours'] as num?)?.toDouble() ?? 0;
+      final cost = (returnLeg['cost_lkr'] as num?)?.toDouble() ?? 0;
+      final mins = (hours * 60).round();
+      final durLabel = mins < 60 ? '${mins}min' : '${hours.toStringAsFixed(1)}h';
+      buf.writeln('🏠 Return: $from → $to  •  $type  •  $durLabel  •  LKR ${_fmtNum(cost)}');
+      buf.writeln();
+    }
+
+    if (breakdown != null) {
+      buf.writeln('━' * 36);
+      buf.writeln('💳 Cost Breakdown');
+      _bdLine(buf, '🏨 Hotels', breakdown['hotel_lkr']);
+      _bdLine(buf, '🍽️  Food', breakdown['food_lkr']);
+      _bdLine(buf, '🎭 Activities', breakdown['activities_lkr']);
+      _bdLine(buf, '🚌 Transport', breakdown['transport_lkr']);
+      if ((breakdown['return_transport_lkr'] as num?)?.toDouble() != null &&
+          (breakdown['return_transport_lkr'] as num).toDouble() > 0) {
+        _bdLine(buf, '🏠 Return Journey', breakdown['return_transport_lkr']);
+      }
+      buf.writeln();
+    }
+
+    buf.writeln('━' * 36);
+    buf.writeln('Generated with TravelLanka 🇱🇰');
+    buf.write('Plan your Sri Lanka trip at TravelLanka');
+
+    return buf.toString();
+  }
+
+  static void _bdLine(StringBuffer buf, String label, dynamic value) {
+    final amt = (value as num?)?.toDouble();
+    if (amt != null && amt > 0) {
+      buf.writeln('   $label: LKR ${_fmtNum(amt)}');
+    }
+  }
+
+  static String _fmtNum(double v) => v
+      .toStringAsFixed(0)
+      .replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
 }
 
 class _ItineraryCardState extends State<ItineraryCard> {
@@ -20,6 +168,10 @@ class _ItineraryCardState extends State<ItineraryCard> {
   // Nearby services: destination name → fetched data (null = not fetched yet)
   final Map<String, Map<String, dynamic>?> _servicesCache = {};
   final Set<String> _loadingServices = {};
+
+  // Weather: destination name → fetched data (null = fetch failed)
+  final Map<String, Map<String, dynamic>?> _weatherCache = {};
+  final Set<String> _loadingWeather = {};
 
   // Build a lookup: (fromBase, toBase) → ItineraryLeg map
   Map<String, Map<String, dynamic>> _buildLegLookup(List legs) {
@@ -67,7 +219,17 @@ class _ItineraryCardState extends State<ItineraryCard> {
             _buildDayTabs(days),
             _buildDayContent(days, legLookup),
           ],
-          if (returnLeg != null) _buildReturnLeg(returnLeg),
+          if (returnLeg != null) ...[
+            _buildReturnLeg(returnLeg),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+              child: TransportComparisonCard(
+                fromPlace: returnLeg['from_place'] as String? ?? '',
+                toPlace: returnLeg['to_place'] as String? ?? '',
+                currentMode: returnLeg['transport_type'] as String?,
+              ),
+            ),
+          ],
           if (breakdown != null) _buildCostBreakdown(breakdown),
           if (rentalOptions.isNotEmpty) _buildRentalOptions(rentalOptions),
           if (feedback != null && feedback.isNotEmpty) _buildFeedback(feedback),
@@ -79,59 +241,10 @@ class _ItineraryCardState extends State<ItineraryCard> {
   // ── Share ─────────────────────────────────────────────────────────────────
 
   void _shareItinerary() {
-    final days = widget.data['days'] as List? ?? [];
-    final legs = widget.data['legs'] as List? ?? [];
-    final total = (widget.data['total_cost_lkr'] as num?)?.toDouble() ?? 0;
-    final remaining = (widget.data['remaining_budget_lkr'] as num?)?.toDouble() ?? 0;
-    final budget = total + remaining;
-    final pct = budget > 0 ? ((total / budget) * 100).round() : 0;
-
-    final legLookup = _buildLegLookup(legs);
-    final buf = StringBuffer();
-    buf.writeln('🗺️ My ${days.length}-Day Sri Lanka Itinerary');
-    buf.writeln();
-    buf.writeln('💰 Total: LKR ${total.toStringAsFixed(0)}  |  📊 $pct% of budget used');
-    buf.writeln();
-
-    for (int i = 0; i < days.length; i++) {
-      final day = days[i] as Map<String, dynamic>;
-      final base = day['base'] as String? ?? '';
-      buf.writeln('📍 Day ${i + 1} — $base');
-
-      final hotel = (day['hotel'] as Map<String, dynamic>?);
-      if (hotel != null) {
-        buf.writeln('   🏨 ${hotel['name'] ?? ''}');
-      }
-
-      final morning = (day['morning'] as List? ?? []);
-      if (morning.isNotEmpty) {
-        final names = morning.map((a) => (a as Map)['name'] ?? '').join(', ');
-        buf.writeln('   🌅 Morning: $names');
-      }
-
-      final afternoon = (day['afternoon'] as List? ?? []);
-      if (afternoon.isNotEmpty) {
-        final names = afternoon.map((a) => (a as Map)['name'] ?? '').join(', ');
-        buf.writeln('   ☀️  Afternoon: $names');
-      }
-
-      // Travel leg to next destination
-      if (i < days.length - 1) {
-        final nextBase = (days[i + 1] as Map<String, dynamic>)['base'] as String? ?? '';
-        final leg = legLookup['$base|$nextBase'];
-        if (leg != null) {
-          final type = leg['transport_type'] ?? 'bus';
-          final hours = leg['duration_hours']?.toString() ?? '?';
-          final cost = (leg['cost_lkr'] as num?)?.toInt() ?? 0;
-          buf.writeln('   🚌 To $nextBase: $type (${hours}h, LKR $cost)');
-        }
-      }
-      buf.writeln();
-    }
-
-    buf.writeln('Generated by TravelLanka 🇱🇰');
-
-    Share.share(buf.toString(), subject: 'My Sri Lanka Itinerary');
+    Share.share(
+      ItineraryCard.buildShareText(widget.data),
+      subject: 'My Sri Lanka Itinerary — TravelLanka',
+    );
   }
 
   // ── Header ────────────────────────────────────────────────────────────────
@@ -418,6 +531,12 @@ class _ItineraryCardState extends State<ItineraryCard> {
         children: [
           if (incomingLeg != null) ...[
             _buildTravelLeg(incomingLeg),
+            const SizedBox(height: 4),
+            TransportComparisonCard(
+              fromPlace: incomingLeg['from_place'] as String? ?? '',
+              toPlace: incomingLeg['to_place'] as String? ?? '',
+              currentMode: incomingLeg['transport_type'] as String?,
+            ),
             const SizedBox(height: 8),
           ],
           // Step-by-step guidance card
@@ -452,6 +571,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
             ],
           ),
           const SizedBox(height: 8),
+          _buildWeatherTile(day),
           if (hotel != null) _buildHotelCard(hotel),
           if (morning.isNotEmpty) ...[
             _timeLabel('🌅  Morning'),
@@ -493,6 +613,181 @@ class _ItineraryCardState extends State<ItineraryCard> {
           ],
           const SizedBox(height: 8),
           _buildNearbyServicesPanel(day),
+        ],
+      ),
+    );
+  }
+
+  // ── Weather tile ──────────────────────────────────────────────────────────
+
+  Future<void> _fetchWeather(String dest, double lat, double lng) async {
+    if (_weatherCache.containsKey(dest) || _loadingWeather.contains(dest)) return;
+    if (!mounted) return;
+    setState(() => _loadingWeather.add(dest));
+    try {
+      final data = await ApiService.getWeather(lat: lat, lng: lng);
+      if (mounted) setState(() => _weatherCache[dest] = data);
+    } catch (_) {
+      if (mounted) setState(() => _weatherCache[dest] = null);
+    } finally {
+      if (mounted) setState(() => _loadingWeather.remove(dest));
+    }
+  }
+
+  Widget _buildWeatherTile(Map<String, dynamic> day) {
+    final dest = day['base'] as String? ?? '';
+    final lat = (day['base_lat'] as num?)?.toDouble();
+    final lng = (day['base_lng'] as num?)?.toDouble();
+
+    if (lat == null || lng == null) return const SizedBox.shrink();
+
+    // Auto-trigger fetch — safe because setState is called inside _fetchWeather
+    if (!_weatherCache.containsKey(dest) && !_loadingWeather.contains(dest)) {
+      _fetchWeather(dest, lat, lng);
+    }
+
+    final isLoading = _loadingWeather.contains(dest);
+    if (isLoading) {
+      return Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        decoration: BoxDecoration(
+          color: const Color(0xFF33A1FD).withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF33A1FD).withValues(alpha: 0.20)),
+        ),
+        child: const Row(
+          children: [
+            SizedBox(
+              width: 14,
+              height: 14,
+              child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF33A1FD)),
+            ),
+            SizedBox(width: 10),
+            Text('Loading weather…', style: TextStyle(color: Color(0xFF888888), fontSize: 12)),
+          ],
+        ),
+      );
+    }
+
+    final weather = _weatherCache[dest];
+    if (weather == null) return const SizedBox.shrink(); // fetch failed silently
+
+    final temp = (weather['temperature'] as num?)?.toDouble();
+    final feelsLike = (weather['feels_like'] as num?)?.toDouble();
+    final humidity = weather['humidity'] as int?;
+    final condition = weather['condition'] as String? ?? '';
+    final description = weather['description'] as String? ?? '';
+    final icon = weather['icon'] as String?;
+    final windSpeed = (weather['wind_speed'] as num?)?.toDouble();
+    final isOutdoor = weather['is_outdoor_friendly'] as bool? ?? true;
+
+    final accent = isOutdoor ? const Color(0xFF40C9A2) : const Color(0xFF33A1FD);
+    final outdoorLabel = isOutdoor ? 'Great for outdoors' : 'Consider indoor plans';
+    final outdoorIcon = isOutdoor ? Icons.wb_sunny_outlined : Icons.umbrella_outlined;
+
+    return Container(
+      margin: const EdgeInsets.only(bottom: 8),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      decoration: BoxDecoration(
+        color: accent.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: accent.withValues(alpha: 0.28)),
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
+        children: [
+          // Weather icon from OpenWeatherMap CDN
+          if (icon != null)
+            Image.network(
+              'https://openweathermap.org/img/wn/$icon@2x.png',
+              width: 40,
+              height: 40,
+              errorBuilder: (_, _, _) =>
+                  Icon(Icons.wb_cloudy_outlined, color: accent, size: 28),
+            )
+          else
+            Icon(Icons.wb_sunny_outlined, color: accent, size: 28),
+          const SizedBox(width: 8),
+          // Temp + condition
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    if (temp != null)
+                      Text(
+                        '${temp.toStringAsFixed(0)}°C',
+                        style: const TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    if (temp != null && feelsLike != null)
+                      Text(
+                        '  feels ${feelsLike.toStringAsFixed(0)}°',
+                        style: const TextStyle(color: Color(0xFF888888), fontSize: 11),
+                      ),
+                    if (temp != null) const SizedBox(width: 6),
+                    if (condition.isNotEmpty)
+                      Text(
+                        condition,
+                        style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 2),
+                Row(
+                  children: [
+                    if (humidity != null) ...[
+                      Icon(Icons.water_drop_outlined, color: const Color(0xFF33A1FD), size: 11),
+                      const SizedBox(width: 2),
+                      Text('$humidity%', style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                      const SizedBox(width: 8),
+                    ],
+                    if (windSpeed != null) ...[
+                      Icon(Icons.air, color: const Color(0xFF888888), size: 11),
+                      const SizedBox(width: 2),
+                      Text('${windSpeed.toStringAsFixed(1)} m/s',
+                          style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                      const SizedBox(width: 8),
+                    ],
+                    if (description.isNotEmpty)
+                      Flexible(
+                        child: Text(
+                          description,
+                          style: const TextStyle(color: Color(0xFF666666), fontSize: 10),
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+          // Outdoor/indoor recommendation badge
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            decoration: BoxDecoration(
+              color: accent.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: accent.withValues(alpha: 0.35)),
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(outdoorIcon, color: accent, size: 13),
+                const SizedBox(height: 2),
+                Text(
+                  outdoorLabel,
+                  style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w600),
+                  textAlign: TextAlign.center,
+                ),
+              ],
+            ),
+          ),
         ],
       ),
     );
