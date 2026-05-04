@@ -1,6 +1,7 @@
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
+import '../services/location_service.dart';
 import '../widgets/itinerary_card.dart';
 
 class PlanTripScreen extends StatefulWidget {
@@ -19,9 +20,15 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   String _pace = 'moderate';
   String _accommodation = 'mid-range';
   final Set<String> _interests = {'Cultural'};
+  final Set<String> _foodPrefs = {};
+  String? _endLocation;                   // null = same as start
+  final Set<String> _transportPrefs = {};
+  bool _alreadyAtStart = false;
+  bool _returnToStart = true;
 
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _isDetectingLocation = false;
   Map<String, dynamic>? _result;
   String? _error;
 
@@ -42,6 +49,25 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
     ('Waterfalls', Icons.water),
     ('Spiritual', Icons.temple_buddhist),
     ('City', Icons.location_city),
+  ];
+
+  static const _foodPrefOptions = [
+    ('Rice & Curry', Icons.rice_bowl_outlined),
+    ('Seafood', Icons.set_meal_outlined),
+    ('Street Food', Icons.storefront_outlined),
+    ('Hoppers', Icons.breakfast_dining_outlined),
+    ('Kottu', Icons.flatware_outlined),
+    ('Vegetarian', Icons.eco_outlined),
+    ('Fine Dining', Icons.wine_bar_outlined),
+    ('Tea & Snacks', Icons.emoji_food_beverage_outlined),
+  ];
+
+  static const _transportOptions = [
+    ('Bus', Icons.directions_bus_outlined),
+    ('Train', Icons.train_outlined),
+    ('Tuk-tuk', Icons.electric_rickshaw_outlined),
+    ('Private Car', Icons.directions_car_outlined),
+    ('Ridehail', Icons.local_taxi_outlined),
   ];
 
   @override
@@ -69,9 +95,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         'budget_lkr': budget,
         'group_size': _groupSize,
         'start_location': _startLocation,
+        'end_location': _endLocation,
         'travel_pace': _pace,
         'accommodation_type': _accommodation,
         'interests': _interests.toList(),
+        'food_preferences': _foodPrefs.toList(),
+        'transport_preferences': _transportPrefs.toList(),
+        'already_at_start': _alreadyAtStart,
+        'return_to_start': _returnToStart,
       });
       if (mounted) {
         setState(() {
@@ -96,9 +127,14 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
         'budget_lkr': budget,
         'group_size': _groupSize,
         'start_location': _startLocation,
+        'end_location': _endLocation,
         'travel_pace': _pace,
         'accommodation_type': _accommodation,
         'interests': _interests.toList(),
+        'food_preferences': _foodPrefs.toList(),
+        'transport_preferences': _transportPrefs.toList(),
+        'already_at_start': _alreadyAtStart,
+        'return_to_start': _returnToStart,
       });
       if (!mounted) return;
       ScaffoldMessenger.of(context).showSnackBar(
@@ -147,6 +183,30 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
   void _setError(String msg) =>
       setState(() { _error = msg; _isLoading = false; });
 
+  Future<void> _detectCurrentLocation() async {
+    setState(() => _isDetectingLocation = true);
+    final loc = await LocationService.instance.getCurrentLocation();
+    if (!mounted) return;
+    if (loc.hasLocation && loc.nearestPlace != null) {
+      // snap to the nearest known city that exists in our dropdown list
+      final nearest = loc.nearestPlace!;
+      final match = _locations.firstWhere(
+        (l) => l.toLowerCase() == nearest.toLowerCase(),
+        orElse: () => _locations.first,
+      );
+      setState(() { _startLocation = match; _isDetectingLocation = false; });
+    } else {
+      setState(() => _isDetectingLocation = false);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+          content: Text(loc.error ?? 'Could not determine location.'),
+          backgroundColor: Colors.redAccent,
+          behavior: SnackBarBehavior.floating,
+        ));
+      }
+    }
+  }
+
   final _scrollController = ScrollController();
   final _resultKey = GlobalKey();
 
@@ -184,12 +244,20 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
             _buildGroupSizeRow(),
             _section('Starting Location'),
             _buildLocationDropdown(),
+            _section('End Location'),
+            _buildEndLocationDropdown(),
             _section('Travel Pace'),
             _buildPaceChips(),
+            _section('Transport'),
+            _buildTransportChips(),
             _section('Accommodation'),
             _buildAccomChips(),
             _section('Interests'),
             _buildInterestGrid(),
+            _section('Food Preferences'),
+            _buildFoodPrefChips(),
+            _section('Trip Options'),
+            _buildTripOptions(),
             const SizedBox(height: 28),
             _buildGenerateButton(),
             if (_error != null) ...[
@@ -431,22 +499,53 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
 
   Widget _buildLocationDropdown() {
     return _card(
-      child: DropdownButtonHideUnderline(
-        child: DropdownButton<String>(
-          value: _startLocation,
-          isExpanded: true,
-          dropdownColor: const Color(0xFF1A2035),
-          icon: const Icon(Icons.keyboard_arrow_down,
-              color: Color(0xFF33A1FD)),
-          style: const TextStyle(
-              color: Color(0xFFFDFFFC),
-              fontSize: 14,
-              fontWeight: FontWeight.w600),
-          items: _locations
-              .map((l) => DropdownMenuItem(value: l, child: Text(l)))
-              .toList(),
-          onChanged: (v) => setState(() => _startLocation = v!),
-        ),
+      child: Row(
+        children: [
+          Expanded(
+            child: DropdownButtonHideUnderline(
+              child: DropdownButton<String>(
+                value: _startLocation,
+                isExpanded: true,
+                dropdownColor: const Color(0xFF1A2035),
+                icon: const Icon(Icons.keyboard_arrow_down,
+                    color: Color(0xFF33A1FD)),
+                style: const TextStyle(
+                    color: Color(0xFFFDFFFC),
+                    fontSize: 14,
+                    fontWeight: FontWeight.w600),
+                items: _locations
+                    .map((l) => DropdownMenuItem(value: l, child: Text(l)))
+                    .toList(),
+                onChanged: (v) => setState(() => _startLocation = v!),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          GestureDetector(
+            onTap: _isDetectingLocation ? null : _detectCurrentLocation,
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 180),
+              width: 36,
+              height: 36,
+              decoration: BoxDecoration(
+                color: _isDetectingLocation
+                    ? const Color(0xFF40C9A2).withValues(alpha: 0.1)
+                    : const Color(0xFF40C9A2).withValues(alpha: 0.15),
+                borderRadius: BorderRadius.circular(10),
+                border: Border.all(
+                    color: const Color(0xFF40C9A2).withValues(alpha: 0.5)),
+              ),
+              child: _isDetectingLocation
+                  ? const Padding(
+                      padding: EdgeInsets.all(9),
+                      child: CircularProgressIndicator(
+                          color: Color(0xFF40C9A2), strokeWidth: 2),
+                    )
+                  : const Icon(Icons.my_location,
+                      color: Color(0xFF40C9A2), size: 17),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -615,6 +714,215 @@ class _PlanTripScreenState extends State<PlanTripScreen> {
                   style: TextStyle(
                     color: selected
                         ? Colors.white
+                        : const Color(0xFF888888),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  // ── End location dropdown ─────────────────────────────────────────────────
+
+  Widget _buildEndLocationDropdown() {
+    return _card(
+      child: DropdownButtonHideUnderline(
+        child: DropdownButton<String?>(
+          value: _endLocation,
+          isExpanded: true,
+          dropdownColor: const Color(0xFF1A2035),
+          icon: const Icon(Icons.keyboard_arrow_down, color: Color(0xFF33A1FD)),
+          style: const TextStyle(
+              color: Color(0xFFFDFFFC),
+              fontSize: 14,
+              fontWeight: FontWeight.w600),
+          items: [
+            const DropdownMenuItem<String?>(
+              value: null,
+              child: Text('Same as start',
+                  style: TextStyle(color: Color(0xFF888888))),
+            ),
+            ..._locations.map(
+              (l) => DropdownMenuItem<String?>(value: l, child: Text(l)),
+            ),
+          ],
+          onChanged: (v) => setState(() => _endLocation = v),
+        ),
+      ),
+    );
+  }
+
+  // ── Transport chips ───────────────────────────────────────────────────────
+
+  Widget _buildTransportChips() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _transportOptions.map((opt) {
+        final selected = _transportPrefs.contains(opt.$1);
+        return GestureDetector(
+          onTap: () => setState(() {
+            if (selected) {
+              _transportPrefs.remove(opt.$1);
+            } else {
+              _transportPrefs.add(opt.$1);
+            }
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+            decoration: BoxDecoration(
+              color: selected
+                  ? const Color(0xFF40C9A2).withValues(alpha: 0.15)
+                  : const Color(0xFF1A2035),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected
+                    ? const Color(0xFF40C9A2)
+                    : const Color(0xFF2176FF).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(opt.$2,
+                    size: 14,
+                    color: selected
+                        ? const Color(0xFF40C9A2)
+                        : const Color(0xFF888888)),
+                const SizedBox(width: 6),
+                Text(
+                  opt.$1,
+                  style: TextStyle(
+                    color: selected
+                        ? const Color(0xFF40C9A2)
+                        : const Color(0xFF888888),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        );
+      }).toList(),
+    );
+  }
+
+  // ── Trip options toggles ──────────────────────────────────────────────────
+
+  Widget _buildTripOptions() {
+    return _card(
+      child: Column(
+        children: [
+          _buildToggleRow(
+            icon: Icons.location_on_outlined,
+            label: "I'm already at the starting location",
+            sublabel: 'Skips Day 1 hotel cost',
+            value: _alreadyAtStart,
+            onChanged: (v) => setState(() => _alreadyAtStart = v),
+          ),
+          const Divider(color: Color(0xFF2A3350), height: 20),
+          _buildToggleRow(
+            icon: Icons.replay_outlined,
+            label: 'Return to starting location',
+            sublabel: 'Includes return journey in cost',
+            value: _returnToStart,
+            onChanged: (v) => setState(() => _returnToStart = v),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _buildToggleRow({
+    required IconData icon,
+    required String label,
+    required String sublabel,
+    required bool value,
+    required ValueChanged<bool> onChanged,
+  }) {
+    return Row(
+      children: [
+        Icon(icon, color: const Color(0xFF33A1FD), size: 18),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(label,
+                  style: const TextStyle(
+                      color: Color(0xFFCCCCCC),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w500)),
+              const SizedBox(height: 2),
+              Text(sublabel,
+                  style: const TextStyle(
+                      color: Color(0xFF666666), fontSize: 11)),
+            ],
+          ),
+        ),
+        Switch(
+          value: value,
+          onChanged: onChanged,
+          activeThumbColor: const Color(0xFF33A1FD),
+          activeTrackColor: const Color(0xFF2176FF).withValues(alpha: 0.35),
+          inactiveThumbColor: const Color(0xFF555555),
+          inactiveTrackColor: const Color(0xFF2A3350),
+        ),
+      ],
+    );
+  }
+
+  // ── Food preference chips ─────────────────────────────────────────────────
+
+  Widget _buildFoodPrefChips() {
+    return Wrap(
+      spacing: 8,
+      runSpacing: 8,
+      children: _foodPrefOptions.map((opt) {
+        final selected = _foodPrefs.contains(opt.$1);
+        return GestureDetector(
+          onTap: () => setState(() {
+            if (selected) {
+              _foodPrefs.remove(opt.$1);
+            } else {
+              _foodPrefs.add(opt.$1);
+            }
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+            decoration: BoxDecoration(
+              color: selected
+                  ? const Color(0xFFFF8C00).withValues(alpha: 0.15)
+                  : const Color(0xFF1A2035),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: selected
+                    ? const Color(0xFFFF8C00)
+                    : const Color(0xFF2176FF).withValues(alpha: 0.3),
+              ),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(opt.$2,
+                    size: 14,
+                    color: selected
+                        ? const Color(0xFFFF8C00)
+                        : const Color(0xFF888888)),
+                const SizedBox(width: 6),
+                Text(
+                  opt.$1,
+                  style: TextStyle(
+                    color: selected
+                        ? const Color(0xFFFF8C00)
                         : const Color(0xFF888888),
                     fontSize: 12,
                     fontWeight: FontWeight.w600,

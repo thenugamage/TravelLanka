@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
+import 'nearby_screen.dart';
 
 class ExploreScreen extends StatefulWidget {
   const ExploreScreen({super.key});
@@ -473,8 +474,32 @@ class _DestinationDetailScreenState extends State<_DestinationDetailScreen> {
         ? dest['description'] as String
         : _placeInfo?['description'] as String?;
 
+    final destLat = (dest['lat'] as num?)?.toDouble();
+    final destLng = (dest['lng'] as num?)?.toDouble();
+
     return Scaffold(
       backgroundColor: const Color(0xFF0E1320),
+      floatingActionButton: destLat != null && destLng != null
+          ? FloatingActionButton.extended(
+              onPressed: () => Navigator.push(
+                context,
+                MaterialPageRoute(
+                  builder: (_) => NearbyScreen(
+                    lat: destLat,
+                    lng: destLng,
+                    locationName: name,
+                  ),
+                ),
+              ),
+              backgroundColor: const Color(0xFF2176FF),
+              elevation: 4,
+              icon: const Icon(Icons.place_outlined,
+                  color: Colors.white, size: 18),
+              label: const Text('Nearby',
+                  style: TextStyle(
+                      color: Colors.white, fontWeight: FontWeight.w700)),
+            )
+          : null,
       body: CustomScrollView(
         slivers: [
           _buildHeroAppBar(name, region, photoUrl),

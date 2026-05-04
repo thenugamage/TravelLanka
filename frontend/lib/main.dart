@@ -4,6 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'screens/landing_page.dart';
 import 'screens/home_screen.dart';
 import 'services/auth_service.dart';
+import 'services/location_service.dart';
 
 // Global theme notifier — update this to switch theme app-wide.
 final themeNotifier = ValueNotifier<ThemeMode>(ThemeMode.dark);
@@ -22,6 +23,7 @@ Future<void> saveThemePref(bool isDark) async {
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await _loadThemePref();
+  await LocationService.instance.init(); // restore last known GPS position
   SystemChrome.setPreferredOrientations([
     DeviceOrientation.portraitUp,
     DeviceOrientation.portraitDown,

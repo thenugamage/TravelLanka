@@ -258,6 +258,105 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  // ── Places & Discovery ───────────────────────────────────────────────────
+
+  /// GET /places/nearby  →  NearbyPlacesResponse
+  static Future<Map<String, dynamic>> getNearbyPlaces({
+    required double lat,
+    required double lng,
+    int radius = 3000,
+    double minRating = 4.0,
+  }) async {
+    final uri = Uri.parse('$_base/places/nearby').replace(queryParameters: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radius.toString(),
+      'min_rating': minRating.toString(),
+    });
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 20));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /places/details/{place_id}  →  PlaceDetailsResponse
+  static Future<Map<String, dynamic>> getPlaceDetails(String placeId) async {
+    final res = await http
+        .get(Uri.parse('$_base/places/details/$placeId'), headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /places/distance  →  DistanceResponse
+  static Future<Map<String, dynamic>> getPlaceDistance({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+    String mode = 'driving',
+  }) async {
+    final uri = Uri.parse('$_base/places/distance').replace(queryParameters: {
+      'origin_lat': originLat.toString(),
+      'origin_lng': originLng.toString(),
+      'dest_lat': destLat.toString(),
+      'dest_lng': destLng.toString(),
+      'mode': mode,
+    });
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /places/weather  →  WeatherResponse
+  static Future<Map<String, dynamic>> getWeather({
+    required double lat,
+    required double lng,
+  }) async {
+    final uri = Uri.parse('$_base/places/weather').replace(queryParameters: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+    });
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// POST /places/smart-planner  →  SmartPlannerResponse
+  static Future<Map<String, dynamic>> getSmartDayPlan({
+    required double lat,
+    required double lng,
+    double maxTravelHours = 6.0,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/places/smart-planner'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({
+            'lat': lat,
+            'lng': lng,
+            'max_travel_hours': maxTravelHours,
+          }),
+        )
+        .timeout(const Duration(seconds: 30));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// POST /places/trip-distance  →  TripDistanceResponse
+  static Future<Map<String, dynamic>> getTripDistance(
+    List<Map<String, dynamic>> locations,
+  ) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/places/trip-distance'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'locations': locations}),
+        )
+        .timeout(const Duration(seconds: 20));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
   // ── Health ────────────────────────────────────────────────────────────────
 
   static Future<bool> ping() async {
@@ -269,13 +368,6 @@ class ApiService {
     } catch (_) {
       return false;
     }
-  }
-
-  static Future<Map<String, dynamic>> getNearbyServices(String destination) async {
-    final uri = Uri.parse('$_base/itinerary/nearby-services')
-        .replace(queryParameters: {'destination': destination});
-    final res = await http.get(uri).timeout(const Duration(seconds: 15));
-    return _parse(res) as Map<String, dynamic>;
   }
 
   static Future<Map<String, dynamic>> getPlaceInfo(String destination) async {

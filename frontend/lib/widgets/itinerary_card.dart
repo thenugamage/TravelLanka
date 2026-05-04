@@ -492,7 +492,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
             ),
           ],
           const SizedBox(height: 8),
-          _buildNearbyServicesPanel(base),
+          _buildNearbyServicesPanel(day),
         ],
       ),
     );
@@ -500,42 +500,68 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
   // ── Nearby services panel ─────────────────────────────────────────────────
 
-  Future<void> _fetchServices(String destination) async {
-    if (_servicesCache.containsKey(destination) || _loadingServices.contains(destination)) return;
-    if (!mounted) return;
+  Future<void> _fetchServices(
+      String destination, double lat, double lng) async {
+    if (_servicesCache.containsKey(destination) ||
+        _loadingServices.contains(destination)) {
+      return;
+    }
+    if (!mounted) { return; }
     setState(() => _loadingServices.add(destination));
     try {
-      final data = await ApiService.getNearbyServices(destination);
-      if (mounted) setState(() { _servicesCache[destination] = data; });
+      final full =
+          await ApiService.getNearbyPlaces(lat: lat, lng: lng, radius: 3000);
+      // Keep only the three service categories relevant to safety/health.
+      final data = <String, dynamic>{
+        'hospitals': full['hospitals'] ?? [],
+        'police': full['police'] ?? [],
+        'pharmacies': full['pharmacies'] ?? [],
+      };
+      if (mounted) setState(() => _servicesCache[destination] = data);
     } catch (_) {
-      if (mounted) setState(() { _servicesCache[destination] = null; });
+      if (mounted) setState(() => _servicesCache[destination] = null);
     } finally {
       if (mounted) setState(() => _loadingServices.remove(destination));
     }
   }
 
-  Widget _buildNearbyServicesPanel(String base) {
+  Widget _buildNearbyServicesPanel(Map<String, dynamic> day) {
+    final base = day['base'] as String? ?? '';
+    final lat = (day['base_lat'] as num?)?.toDouble();
+    final lng = (day['base_lng'] as num?)?.toDouble();
+
+    // No coordinates → can't query real places; hide the panel.
+    if (lat == null || lng == null) return const SizedBox.shrink();
+
     final loaded = _servicesCache.containsKey(base);
     final loading = _loadingServices.contains(base);
     final data = _servicesCache[base];
 
     if (!loaded && !loading) {
       return GestureDetector(
-        onTap: () => _fetchServices(base),
+        onTap: () => _fetchServices(base, lat, lng),
         child: Container(
-          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+          padding:
+              const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
           decoration: BoxDecoration(
             color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
+            border: Border.all(
+                color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
           ),
           child: const Row(
             children: [
-              Icon(Icons.local_hospital_outlined, color: Color(0xFF9B59B6), size: 14),
+              Icon(Icons.local_hospital_outlined,
+                  color: Color(0xFF9B59B6), size: 14),
               SizedBox(width: 8),
-              Text('Show Nearby Services', style: TextStyle(color: Color(0xFF9B59B6), fontSize: 12, fontWeight: FontWeight.w600)),
+              Text('Show Nearby Services',
+                  style: TextStyle(
+                      color: Color(0xFF9B59B6),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600)),
               Spacer(),
-              Icon(Icons.chevron_right, color: Color(0xFF9B59B6), size: 16),
+              Icon(Icons.chevron_right,
+                  color: Color(0xFF9B59B6), size: 16),
             ],
           ),
         ),
@@ -544,67 +570,118 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
     if (loading) {
       return Container(
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        padding:
+            const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
+          border: Border.all(
+              color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
         ),
         child: const Row(
           children: [
-            SizedBox(width: 14, height: 14, child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF9B59B6))),
+            SizedBox(
+                width: 14,
+                height: 14,
+                child: CircularProgressIndicator(
+                    strokeWidth: 2, color: Color(0xFF9B59B6))),
             SizedBox(width: 10),
-            Text('Loading nearby services…', style: TextStyle(color: Color(0xFF9B59B6), fontSize: 12)),
+            Text('Loading nearby services…',
+                style: TextStyle(
+                    color: Color(0xFF9B59B6), fontSize: 12)),
           ],
         ),
       );
     }
 
-    if (data == null) {
-      return const SizedBox.shrink();
-    }
+    if (data == null) return const SizedBox.shrink();
 
     return Container(
       padding: const EdgeInsets.all(10),
       decoration: BoxDecoration(
         color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
+        border: Border.all(
+            color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.local_hospital_outlined, color: Color(0xFF9B59B6), size: 14),
+              Icon(Icons.local_hospital_outlined,
+                  color: Color(0xFF9B59B6), size: 14),
               SizedBox(width: 6),
-              Text('Nearby Essential Services', style: TextStyle(color: Color(0xFF9B59B6), fontSize: 11, fontWeight: FontWeight.w700)),
+              Text('Nearby Essential Services',
+                  style: TextStyle(
+                      color: Color(0xFF9B59B6),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700)),
             ],
           ),
           const SizedBox(height: 8),
-          _serviceSection('🏥  Hospitals', data['hospitals']),
-          _serviceSection('🚔  Police', data['police']),
-          _serviceSection('💊  Pharmacies', data['pharmacies']),
-          _serviceSection('🛒  Supermarkets', data['supermarkets']),
+          _serviceSection('Hospitals', Icons.local_hospital_outlined,
+              data['hospitals']),
+          _serviceSection(
+              'Police', Icons.local_police_outlined, data['police']),
+          _serviceSection('Pharmacies', Icons.medication_outlined,
+              data['pharmacies']),
         ],
       ),
     );
   }
 
-  Widget _serviceSection(String title, dynamic items) {
-    final list = (items as List?)?.map((e) => e.toString()).toList() ?? [];
+  Widget _serviceSection(
+      String title, IconData icon, dynamic items) {
+    final list =
+        (items as List?)?.cast<Map<String, dynamic>>() ?? [];
     if (list.isEmpty) return const SizedBox.shrink();
     return Padding(
       padding: const EdgeInsets.only(bottom: 6),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 11, fontWeight: FontWeight.w600)),
+          Row(
+            children: [
+              Icon(icon, color: const Color(0xFF9B59B6), size: 12),
+              const SizedBox(width: 5),
+              Text(title,
+                  style: const TextStyle(
+                      color: Color(0xFFCCCCCC),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600)),
+            ],
+          ),
           const SizedBox(height: 3),
-          ...list.map((item) => Padding(
-            padding: const EdgeInsets.only(left: 8, bottom: 2),
-            child: Text('• $item', style: const TextStyle(color: Color(0xFF999999), fontSize: 11, height: 1.4)),
-          )),
+          ...list.map((place) {
+            final name = place['name'] as String? ?? '—';
+            final openNow = place['open_now'] as bool?;
+            return Padding(
+              padding: const EdgeInsets.only(left: 8, bottom: 3),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text('• $name',
+                        style: const TextStyle(
+                            color: Color(0xFF999999),
+                            fontSize: 11,
+                            height: 1.4)),
+                  ),
+                  if (openNow != null)
+                    Text(
+                      openNow ? 'Open' : 'Closed',
+                      style: TextStyle(
+                        color: openNow
+                            ? const Color(0xFF40C9A2)
+                            : Colors.redAccent,
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
+                ],
+              ),
+            );
+          }),
         ],
       ),
     );

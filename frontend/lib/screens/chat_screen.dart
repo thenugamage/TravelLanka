@@ -2,6 +2,7 @@ import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
 import '../services/auth_service.dart';
+import '../services/location_service.dart';
 import '../widgets/itinerary_card.dart';
 
 // ── Data model ────────────────────────────────────────────────────────────────
@@ -45,6 +46,7 @@ class _ChatScreenState extends State<ChatScreen>
   final _scrollController = ScrollController();
   bool _isLoading = false;
   bool _isSaving = false;
+  bool _isInjectingLocation = false;
   Map<String, dynamic>? _currentItinerary;
   Map<String, dynamic>? _userProfile;
   String _userName = 'Traveller';
@@ -581,6 +583,28 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
+  Future<void> _injectLocation() async {
+    if (_isInjectingLocation) return;
+    setState(() => _isInjectingLocation = true);
+    final loc = await LocationService.instance.getCurrentLocation();
+    if (!mounted) return;
+    setState(() => _isInjectingLocation = false);
+    if (loc.hasLocation) {
+      final existing = _inputController.text.trim();
+      final prefix = loc.chatContext;
+      _inputController.text =
+          existing.isEmpty ? '$prefix ' : '$prefix $existing';
+      _inputController.selection = TextSelection.fromPosition(
+          TextPosition(offset: _inputController.text.length));
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+        content: Text(loc.error ?? 'Could not get location.'),
+        backgroundColor: Colors.redAccent,
+        behavior: SnackBarBehavior.floating,
+      ));
+    }
+  }
+
   // ── Input bar ─────────────────────────────────────────────────────────────
 
   Widget _buildInputBar() {
@@ -596,10 +620,42 @@ class _ChatScreenState extends State<ChatScreen>
       ),
       child: Row(
         children: [
+          _buildLocationButton(),
+          const SizedBox(width: 8),
           Expanded(child: _buildInputField()),
           const SizedBox(width: 10),
           _buildSendButton(),
         ],
+      ),
+    );
+  }
+
+  Widget _buildLocationButton() {
+    return GestureDetector(
+      onTap: _injectLocation,
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 180),
+        width: 42,
+        height: 42,
+        decoration: BoxDecoration(
+          shape: BoxShape.circle,
+          color: _isInjectingLocation
+              ? const Color(0xFF40C9A2).withValues(alpha: 0.08)
+              : const Color(0xFF1A2035),
+          border: Border.all(
+            color: _isInjectingLocation
+                ? const Color(0xFF40C9A2).withValues(alpha: 0.5)
+                : const Color(0xFF2176FF).withValues(alpha: 0.25),
+          ),
+        ),
+        child: _isInjectingLocation
+            ? const Padding(
+                padding: EdgeInsets.all(11),
+                child: CircularProgressIndicator(
+                    color: Color(0xFF40C9A2), strokeWidth: 2),
+              )
+            : const Icon(Icons.my_location,
+                color: Color(0xFF40C9A2), size: 18),
       ),
     );
   }

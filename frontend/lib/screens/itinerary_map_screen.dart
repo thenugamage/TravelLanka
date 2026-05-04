@@ -1,10 +1,12 @@
+import 'dart:async';
+import 'dart:math';
+
 import 'package:flutter/material.dart';
-import 'package:flutter_map/flutter_map.dart';
-import 'package:latlong2/latlong.dart';
+import 'package:google_maps_flutter/google_maps_flutter.dart';
 
 // ── Data model ────────────────────────────────────────────────────────────────
 
-enum _PinKind { destination, hotel, attraction }
+enum _PinKind { destination, hotel, attraction, restaurant }
 
 class _Pin {
   final LatLng position;
@@ -41,11 +43,23 @@ class ItineraryMapScreen extends StatefulWidget {
 }
 
 class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
-  final _mapController = MapController();
+  final Completer<GoogleMapController> _controllerCompleter = Completer();
+  GoogleMapController? _mapController;
+
   late final List<_Pin> _allPins;
   late final List<LatLng> _routePoints;
-  int _selectedDay = 0; // 0 = all days
+
+  Set<Marker> _markers = {};
+  Set<Polyline> _polylines = {};
+
+  int _selectedDay = 0;
   _Pin? _activePin;
+
+  // Marker icons built once after first frame
+  BitmapDescriptor _destIcon = BitmapDescriptor.defaultMarker;
+  BitmapDescriptor _hotelIcon = BitmapDescriptor.defaultMarker;
+  BitmapDescriptor _attrIcon = BitmapDescriptor.defaultMarker;
+  BitmapDescriptor _restaurantIcon = BitmapDescriptor.defaultMarker;
 
   static const _catColors = <String, Color>{
     'beach': Color(0xFF33A1FD),
@@ -63,32 +77,19 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
     'waterfalls': Color(0xFF5BC8F5),
   };
 
-  static const _catIcons = <String, IconData>{
-    'beach': Icons.beach_access_outlined,
-    'nature': Icons.park_outlined,
-    'temple': Icons.temple_hindu_outlined,
-    'heritage': Icons.account_balance_outlined,
-    'wildlife': Icons.pets_outlined,
-    'viewpoint': Icons.landscape_outlined,
-    'culture': Icons.museum_outlined,
-    'adventure': Icons.hiking_outlined,
-    'spiritual': Icons.temple_buddhist_outlined,
-    'history': Icons.history_edu_outlined,
-    'city': Icons.location_city_outlined,
-    'food': Icons.restaurant_outlined,
-    'waterfalls': Icons.water_outlined,
-  };
-
   @override
   void initState() {
     super.initState();
     _parsePins();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _fitBounds());
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await _loadIcons();
+      _rebuildOverlays();
+    });
   }
 
   @override
   void dispose() {
-    _mapController.dispose();
+    _mapController?.dispose();
     super.dispose();
   }
 
@@ -108,7 +109,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
 
       if (baseLat != null && baseLng != null) {
         final pos = LatLng(baseLat, baseLng);
-        // Only advance route when we move to a new location
         if (route.isEmpty ||
             (route.last.latitude - baseLat).abs() > 0.001 ||
             (route.last.longitude - baseLng).abs() > 0.001) {
@@ -128,23 +128,10 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
         double? lat = (hotel['lat'] as num?)?.toDouble();
         double? lng = (hotel['lng'] as num?)?.toDouble();
 
-        // Validate: if missing or >50 km from the day's destination, fall back
-        // to a tiny offset from the destination pin so it's still visually distinct.
-        bool coordsOk = false;
-        if (lat != null && lng != null) {
-          const dist = Distance();
-          final km = dist.as(
-            LengthUnit.Kilometer,
-            LatLng(baseLat, baseLng),
-            LatLng(lat, lng),
-          );
-          coordsOk = km <= 50;
-        }
-        if (!coordsOk) {
+        if (!_coordsValid(lat, lng, baseLat, baseLng)) {
           lat = baseLat + 0.004;
           lng = baseLng + 0.004;
         }
-
         pins.add(_Pin(
           position: LatLng(lat!, lng!),
           kind: _PinKind.hotel,
@@ -157,7 +144,7 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
         ));
       }
 
-      // Attractions (morning + afternoon)
+      // Attractions
       for (final slot in [
         day['morning'] as List? ?? [],
         day['afternoon'] as List? ?? [],
@@ -181,31 +168,162 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
           }
         }
       }
+
+      // Restaurants per day (populated by smart-planner or enriched itineraries)
+      for (final r in (day['restaurants'] as List? ?? [])) {
+        final rest = r as Map<String, dynamic>;
+        final lat = (rest['lat'] as num?)?.toDouble();
+        final lng = (rest['lng'] as num?)?.toDouble();
+        if (lat != null && lng != null) {
+          pins.add(_Pin(
+            position: LatLng(lat, lng),
+            kind: _PinKind.restaurant,
+            name: rest['name'] as String? ?? 'Restaurant',
+            day: dayNum,
+            category: 'food',
+            rating: (rest['rating'] as num?)?.toDouble(),
+            photoUrl: rest['photo_url'] as String?,
+          ));
+        }
+      }
+    }
+
+    // Top-level restaurants list (smart-planner / nearby response)
+    for (final r in (widget.itinerary['restaurants'] as List? ?? [])) {
+      final rest = r as Map<String, dynamic>;
+      final lat = (rest['lat'] as num?)?.toDouble();
+      final lng = (rest['lng'] as num?)?.toDouble();
+      if (lat != null && lng != null) {
+        pins.add(_Pin(
+          position: LatLng(lat, lng),
+          kind: _PinKind.restaurant,
+          name: rest['name'] as String? ?? 'Restaurant',
+          day: 0,
+          category: 'food',
+          rating: (rest['rating'] as num?)?.toDouble(),
+          photoUrl: rest['photo_url'] as String?,
+        ));
+      }
     }
 
     _allPins = pins;
     _routePoints = route;
   }
 
-  void _fitBounds() {
-    final points = _visiblePins.map((p) => p.position).toList();
-    if (points.isEmpty) return;
-    if (points.length == 1) {
-      _mapController.move(points.first, 13.0);
-      return;
-    }
-    try {
-      final bounds = LatLngBounds.fromPoints(points);
-      _mapController.fitCamera(
-        CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(64)),
-      );
-    } catch (_) {
-      _mapController.move(points.first, 9.0);
-    }
+  bool _coordsValid(double? lat, double? lng, double refLat, double refLng) {
+    if (lat == null || lng == null) return false;
+    const R = 6371.0;
+    final dLat = (lat - refLat) * pi / 180;
+    final dLng = (lng - refLng) * pi / 180;
+    final a = sin(dLat / 2) * sin(dLat / 2) +
+        cos(refLat * pi / 180) * cos(lat * pi / 180) * sin(dLng / 2) * sin(dLng / 2);
+    final km = R * 2 * atan2(sqrt(a), sqrt(1 - a));
+    return km <= 50;
   }
 
-  List<_Pin> get _visiblePins =>
-      _selectedDay == 0 ? _allPins : _allPins.where((p) => p.day == _selectedDay).toList();
+  // ── Icons ─────────────────────────────────────────────────────────────────
+
+  Future<void> _loadIcons() async {
+    // Colours per spec: destination=violet, hotels=blue, attractions=green, restaurants=orange
+    _destIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueViolet);
+    _hotelIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue);
+    _attrIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueGreen);
+    _restaurantIcon = BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueOrange);
+    if (mounted) setState(() {});
+  }
+
+  // ── Overlay builders ──────────────────────────────────────────────────────
+
+  void _rebuildOverlays() {
+    final visible = _selectedDay == 0
+        ? _allPins
+        : _allPins.where((p) => p.day == _selectedDay).toList();
+
+    final markers = <Marker>{};
+    for (final pin in visible) {
+      final id = MarkerId('${pin.kind.name}_${pin.day}_${pin.name}');
+      markers.add(Marker(
+        markerId: id,
+        position: pin.position,
+        icon: switch (pin.kind) {
+          _PinKind.destination => _destIcon,
+          _PinKind.hotel => _hotelIcon,
+          _PinKind.attraction => _attrIcon,
+          _PinKind.restaurant => _restaurantIcon,
+        },
+        infoWindow: InfoWindow.noText,
+        onTap: () {
+          setState(() => _activePin = pin);
+          _mapController?.animateCamera(
+            CameraUpdate.newLatLng(pin.position),
+          );
+        },
+      ));
+    }
+
+    final polylines = <Polyline>{};
+    if (_routePoints.length > 1) {
+      final routeVisible = _selectedDay == 0
+          ? _routePoints
+          : _allPins
+              .where((p) => p.kind == _PinKind.destination && p.day == _selectedDay)
+              .map((p) => p.position)
+              .toList();
+      if (routeVisible.length > 1) {
+        polylines.add(Polyline(
+          polylineId: const PolylineId('route'),
+          points: routeVisible,
+          color: const Color(0xFF2176FF).withValues(alpha: 0.7),
+          width: 4,
+          patterns: [],
+        ));
+      }
+    }
+
+    setState(() {
+      _markers = markers;
+      _polylines = polylines;
+    });
+  }
+
+  // ── Camera ────────────────────────────────────────────────────────────────
+
+  Future<void> _fitBounds() async {
+    final ctrl = _mapController;
+    if (ctrl == null) return;
+
+    final visible = _selectedDay == 0
+        ? _allPins
+        : _allPins.where((p) => p.day == _selectedDay).toList();
+    if (visible.isEmpty) return;
+
+    if (visible.length == 1) {
+      await ctrl.animateCamera(CameraUpdate.newLatLngZoom(visible.first.position, 13));
+      return;
+    }
+
+    double minLat = visible.first.position.latitude;
+    double maxLat = minLat;
+    double minLng = visible.first.position.longitude;
+    double maxLng = minLng;
+
+    for (final p in visible) {
+      if (p.position.latitude < minLat) minLat = p.position.latitude;
+      if (p.position.latitude > maxLat) maxLat = p.position.latitude;
+      if (p.position.longitude < minLng) minLng = p.position.longitude;
+      if (p.position.longitude > maxLng) maxLng = p.position.longitude;
+    }
+
+    await ctrl.animateCamera(
+      CameraUpdate.newLatLngBounds(
+        LatLngBounds(
+          southwest: LatLng(minLat, minLng),
+          northeast: LatLng(maxLat, maxLng),
+        ),
+        64.0,
+      ),
+    );
+  }
 
   int get _numDays => (widget.itinerary['days'] as List? ?? []).length;
 
@@ -236,136 +354,25 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
   // ── Map ───────────────────────────────────────────────────────────────────
 
   Widget _buildMap() {
-    final visible = _visiblePins;
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: const LatLng(7.8731, 80.7718), // Sri Lanka centre
-        initialZoom: 8.0,
-        minZoom: 5,
-        maxZoom: 18,
-        onTap: (tapPos, point) => setState(() => _activePin = null),
+    return GoogleMap(
+      initialCameraPosition: const CameraPosition(
+        target: LatLng(7.8731, 80.7718), // Sri Lanka centre
+        zoom: 8.0,
       ),
-      children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.travellanka.app',
-        ),
-        // Route line — always show full route as context
-        if (_routePoints.length > 1)
-          PolylineLayer(polylines: [
-            Polyline(
-              points: _routePoints,
-              color: const Color(0xFF2176FF).withValues(alpha: 0.55),
-              strokeWidth: 3.5,
-            ),
-          ]),
-        // Markers: attractions bottom, hotels middle, destinations on top
-        MarkerLayer(
-          markers: [
-            ...visible.where((p) => p.kind == _PinKind.attraction).map(_buildMarker),
-            ...visible.where((p) => p.kind == _PinKind.hotel).map(_buildMarker),
-            ...visible.where((p) => p.kind == _PinKind.destination).map(_buildMarker),
-          ],
-        ),
-      ],
+      mapType: MapType.normal,
+      markers: _markers,
+      polylines: _polylines,
+      myLocationButtonEnabled: false,
+      zoomControlsEnabled: false,
+      onMapCreated: (ctrl) {
+        _mapController = ctrl;
+        if (!_controllerCompleter.isCompleted) {
+          _controllerCompleter.complete(ctrl);
+        }
+        Future.delayed(const Duration(milliseconds: 300), _fitBounds);
+      },
+      onTap: (_) => setState(() => _activePin = null),
     );
-  }
-
-  Marker _buildMarker(_Pin pin) {
-    final isActive = _activePin == pin;
-    final size = switch (pin.kind) {
-      _PinKind.destination => isActive ? 50.0 : 42.0,
-      _PinKind.hotel => isActive ? 38.0 : 32.0,
-      _PinKind.attraction => isActive ? 34.0 : 26.0,
-    };
-    return Marker(
-      point: pin.position,
-      width: size,
-      height: size,
-      child: GestureDetector(
-        onTap: () {
-          setState(() => _activePin = pin);
-          _mapController.move(
-            pin.position,
-            _mapController.camera.zoom < 12 ? 12 : _mapController.camera.zoom,
-          );
-        },
-        child: _pinWidget(pin, isActive),
-      ),
-    );
-  }
-
-  Widget _pinWidget(_Pin pin, bool isActive) {
-    switch (pin.kind) {
-      case _PinKind.destination:
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            gradient: const LinearGradient(
-              colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-            ),
-            border: Border.all(color: Colors.white, width: isActive ? 2.5 : 2.0),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF2176FF).withValues(alpha: isActive ? 0.9 : 0.55),
-                blurRadius: isActive ? 14 : 8,
-                spreadRadius: isActive ? 2 : 0,
-              ),
-            ],
-          ),
-          child: Center(
-            child: Text(
-              'D${pin.day}',
-              style: TextStyle(
-                color: Colors.white,
-                fontSize: isActive ? 13 : 11,
-                fontWeight: FontWeight.w800,
-              ),
-            ),
-          ),
-        );
-
-      case _PinKind.hotel:
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: const Color(0xFF40C9A2),
-            border: Border.all(color: Colors.white, width: isActive ? 2.0 : 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: const Color(0xFF40C9A2).withValues(alpha: isActive ? 0.8 : 0.5),
-                blurRadius: isActive ? 12 : 6,
-              ),
-            ],
-          ),
-          child: Icon(Icons.hotel, color: Colors.white, size: isActive ? 16 : 13),
-        );
-
-      case _PinKind.attraction:
-        final cat = pin.category ?? '';
-        final color = _catColors[cat] ?? const Color(0xFF888888);
-        final icon = _catIcons[cat] ?? Icons.attractions_outlined;
-        return AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          decoration: BoxDecoration(
-            shape: BoxShape.circle,
-            color: color,
-            border: Border.all(color: Colors.white, width: 1.5),
-            boxShadow: [
-              BoxShadow(
-                color: color.withValues(alpha: isActive ? 0.8 : 0.5),
-                blurRadius: isActive ? 10 : 5,
-              ),
-            ],
-          ),
-          child: Icon(icon, color: Colors.white, size: isActive ? 16 : 12),
-        );
-    }
   }
 
   // ── Top bar ───────────────────────────────────────────────────────────────
@@ -375,7 +382,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
       padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
       child: Row(
         children: [
-          // Back button
           GestureDetector(
             onTap: () => Navigator.pop(context),
             child: Container(
@@ -398,11 +404,9 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
             ),
           ),
           const SizedBox(width: 10),
-          // Title bar
           Expanded(
             child: Container(
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
               decoration: BoxDecoration(
                 color: const Color(0xFF0E1320).withValues(alpha: 0.88),
                 borderRadius: BorderRadius.circular(14),
@@ -429,7 +433,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                     ),
                   ),
                   const Spacer(),
-                  // Re-centre button
                   GestureDetector(
                     onTap: _fitBounds,
                     child: const Icon(Icons.center_focus_strong,
@@ -462,13 +465,13 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                 _selectedDay = i;
                 _activePin = null;
               });
-              _fitBounds();
+              _rebuildOverlays();
+              Future.delayed(const Duration(milliseconds: 50), _fitBounds);
             },
             child: AnimatedContainer(
               duration: const Duration(milliseconds: 160),
               margin: const EdgeInsets.only(right: 8),
-              padding:
-                  const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
               decoration: BoxDecoration(
                 gradient: selected
                     ? const LinearGradient(
@@ -483,20 +486,13 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                       ? Colors.transparent
                       : const Color(0xFF2176FF).withValues(alpha: 0.4),
                 ),
-                boxShadow: [
-                  BoxShadow(
-                    color: Colors.black.withValues(alpha: 0.2),
-                    blurRadius: 4,
-                  ),
-                ],
               ),
               child: Text(
                 label,
                 style: TextStyle(
                   color: selected ? Colors.white : const Color(0xFFCCCCCC),
                   fontSize: 12,
-                  fontWeight:
-                      selected ? FontWeight.w700 : FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
               ),
             ),
@@ -510,10 +506,11 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
 
   Widget _buildPinDetailSheet(_Pin pin) {
     final accentColor = switch (pin.kind) {
-      _PinKind.destination => const Color(0xFF2176FF),
-      _PinKind.hotel => const Color(0xFF40C9A2),
+      _PinKind.destination => const Color(0xFF9B59B6),
+      _PinKind.hotel => const Color(0xFF2176FF),
       _PinKind.attraction =>
-        _catColors[pin.category ?? ''] ?? const Color(0xFF2176FF),
+        _catColors[pin.category ?? ''] ?? const Color(0xFF40C9A2),
+      _PinKind.restaurant => const Color(0xFFFF8C00),
     };
 
     return Positioned(
@@ -521,7 +518,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
       left: 0,
       right: 0,
       child: GestureDetector(
-        // Swipe down to dismiss
         onVerticalDragEnd: (d) {
           if (d.primaryVelocity != null && d.primaryVelocity! > 200) {
             setState(() => _activePin = null);
@@ -544,7 +540,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
-              // Drag handle
               Container(
                 margin: const EdgeInsets.only(top: 10),
                 width: 36,
@@ -554,7 +549,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
-              // Photo (if available)
               if (pin.photoUrl != null && pin.photoUrl!.isNotEmpty)
                 Padding(
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 0),
@@ -574,7 +568,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    // Kind badge + Name + close
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
@@ -593,16 +586,12 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
                         ),
                         GestureDetector(
                           onTap: () => setState(() => _activePin = null),
-                          child: Container(
-                            padding: const EdgeInsets.all(4),
-                            child: const Icon(Icons.close,
-                                color: Color(0xFF666666), size: 18),
-                          ),
+                          child: const Icon(Icons.close,
+                              color: Color(0xFF666666), size: 18),
                         ),
                       ],
                     ),
                     const SizedBox(height: 12),
-                    // Meta row: day / rating / price
                     Wrap(
                       spacing: 16,
                       runSpacing: 6,
@@ -649,8 +638,9 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
             final c = pin.category ?? 'attraction';
             return c[0].toUpperCase() + c.substring(1);
           }(),
-          _catIcons[pin.category ?? ''] ?? Icons.attractions_outlined,
+          Icons.attractions_outlined,
         ),
+      _PinKind.restaurant => ('Restaurant', Icons.restaurant_outlined),
     };
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
@@ -692,5 +682,6 @@ class _ItineraryMapScreenState extends State<ItineraryMapScreen> {
 
   String _fmt(double v) => v
       .toStringAsFixed(0)
-      .replaceAllMapped(RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
+      .replaceAllMapped(
+          RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'), (m) => '${m[1]},');
 }

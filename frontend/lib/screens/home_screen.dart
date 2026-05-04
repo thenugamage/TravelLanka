@@ -3,12 +3,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
+import '../services/location_service.dart';
 import 'chat_screen.dart';
 import 'dayout_screen.dart';
 import 'explore_screen.dart';
+import 'nearby_screen.dart';
 import 'plan_trip_screen.dart';
 import 'profile_screen.dart';
 import 'saved_trips_screen.dart';
+import 'smart_planner_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -144,7 +147,11 @@ class _HomeScreenState extends State<HomeScreen> {
         children: [
           _buildWelcomeCard(),
           const SizedBox(height: 16),
+          _buildLocationCard(),
+          const SizedBox(height: 12),
           _buildDayOutBanner(),
+          const SizedBox(height: 12),
+          _buildSmartPlannerBanner(),
           const SizedBox(height: 20),
           const Text(
             'Quick Actions',
@@ -209,6 +216,153 @@ class _HomeScreenState extends State<HomeScreen> {
           ),
         ),
       ),
+    );
+  }
+
+  Widget _buildLocationCard() {
+    return ListenableBuilder(
+      listenable: LocationService.instance,
+      builder: (_, _) {
+        final loc = LocationService.instance.state;
+        final isRequesting = loc.status == LocationStatus.requesting;
+        final hasLocation = loc.hasLocation;
+        final accent = hasLocation
+            ? const Color(0xFF40C9A2)
+            : const Color(0xFF2176FF);
+
+        return ClipRRect(
+          borderRadius: BorderRadius.circular(18),
+          child: BackdropFilter(
+            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+            child: Container(
+              width: double.infinity,
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+              decoration: BoxDecoration(
+                color: accent.withValues(alpha: 0.06),
+                borderRadius: BorderRadius.circular(18),
+                border: Border.all(
+                    color: accent.withValues(alpha: 0.30)),
+              ),
+              child: Row(
+                children: [
+                  Container(
+                    width: 38,
+                    height: 38,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: accent.withValues(alpha: 0.13),
+                    ),
+                    child: isRequesting
+                        ? Padding(
+                            padding: const EdgeInsets.all(10),
+                            child: CircularProgressIndicator(
+                                color: accent, strokeWidth: 2),
+                          )
+                        : Icon(
+                            hasLocation
+                                ? Icons.my_location
+                                : Icons.location_searching,
+                            color: accent,
+                            size: 18),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          hasLocation ? 'You are here' : 'Location unknown',
+                          style: TextStyle(
+                            color: accent,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w700,
+                            letterSpacing: 0.5,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          hasLocation
+                              ? loc.displayName
+                              : loc.error ?? 'Tap to detect your location',
+                          style: const TextStyle(
+                              color: Color(0xFFCCCCCC), fontSize: 12),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  // "Explore Nearby" — only when we have coords
+                  if (hasLocation)
+                    GestureDetector(
+                      onTap: () => Navigator.push(
+                        context,
+                        MaterialPageRoute(
+                          builder: (_) => NearbyScreen(
+                            lat: loc.position!.latitude,
+                            lng: loc.position!.longitude,
+                            locationName: loc.displayName,
+                          ),
+                        ),
+                      ),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: accent.withValues(alpha: 0.15),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: accent.withValues(alpha: 0.4)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.place_outlined,
+                                color: accent, size: 13),
+                            const SizedBox(width: 4),
+                            Text('Nearby',
+                                style: TextStyle(
+                                    color: accent,
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700)),
+                          ],
+                        ),
+                      ),
+                    )
+                  else
+                    GestureDetector(
+                      onTap: isRequesting
+                          ? null
+                          : () => LocationService.instance
+                              .getCurrentLocation(),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 10, vertical: 6),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFF2176FF)
+                              .withValues(alpha: 0.13),
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(
+                              color: const Color(0xFF2176FF)
+                                  .withValues(alpha: 0.4)),
+                        ),
+                        child: Text(
+                          isRequesting ? 'Detecting…' : 'Detect',
+                          style: const TextStyle(
+                              color: Color(0xFF33A1FD),
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700),
+                        ),
+                      ),
+                    ),
+                ],
+              ),
+            ),
+          ),
+        );
+      },
     );
   }
 
@@ -281,6 +435,85 @@ class _HomeScreenState extends State<HomeScreen> {
                 const Icon(
                   Icons.arrow_forward_ios,
                   color: Color(0xFFFF8C42),
+                  size: 14,
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _buildSmartPlannerBanner() {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const SmartPlannerScreen()),
+      ),
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(22),
+        child: BackdropFilter(
+          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
+          child: Container(
+            width: double.infinity,
+            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            decoration: BoxDecoration(
+              color: const Color(0xFF2176FF).withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(22),
+              border: Border.all(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.35),
+              ),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 46,
+                  height: 46,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF2176FF).withValues(alpha: 0.15),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2176FF).withValues(alpha: 0.25),
+                        blurRadius: 12,
+                        spreadRadius: 2,
+                      ),
+                    ],
+                  ),
+                  child: const Icon(
+                    Icons.auto_awesome,
+                    color: Color(0xFF33A1FD),
+                    size: 22,
+                  ),
+                ),
+                const SizedBox(width: 14),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      const Text(
+                        'Smart Day Planner',
+                        style: TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                      const SizedBox(height: 3),
+                      Text(
+                        'Weather-aware plan with real-time places & food',
+                        style: TextStyle(
+                          color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
+                          fontSize: 12,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                const Icon(
+                  Icons.arrow_forward_ios,
+                  color: Color(0xFF33A1FD),
                   size: 14,
                 ),
               ],
