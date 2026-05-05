@@ -12,7 +12,7 @@ from app.schemas.itinerary import UserProfile
 logger = logging.getLogger(__name__)
 
 # Per-call timeout so slow models don't freeze the whole request.
-_GEMINI_TIMEOUT = 18  # seconds
+_GEMINI_TIMEOUT = 12  # seconds
 
 T = TypeVar("T")
 

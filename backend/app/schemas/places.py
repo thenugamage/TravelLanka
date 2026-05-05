@@ -74,6 +74,7 @@ class DistanceResponse(BaseModel):
 # ── Weather ────────────────────────────────────────────────────────────────────
 
 class WeatherResponse(BaseModel):
+    available: bool = True
     temperature: Optional[float] = None
     feels_like: Optional[float] = None
     humidity: Optional[int] = None

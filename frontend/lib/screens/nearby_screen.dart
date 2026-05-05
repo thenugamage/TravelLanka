@@ -73,20 +73,28 @@ class _NearbyScreenState extends State<NearbyScreen>
       _error = null;
     });
     try {
-      final results = await Future.wait([
-        ApiService.getNearbyPlaces(lat: widget.lat, lng: widget.lng),
-        ApiService.getWeather(lat: widget.lat, lng: widget.lng),
-      ]);
+      // Fetch nearby places — this is critical; failure shows error screen.
+      final rawNearby = await ApiService.getNearbyPlaces(lat: widget.lat, lng: widget.lng);
       if (!mounted) return;
-      final rawNearby = results[0];
       rawNearby['services'] = [
         ...(rawNearby['hospitals'] as List? ?? []),
         ...(rawNearby['police'] as List? ?? []),
         ...(rawNearby['pharmacies'] as List? ?? []),
       ];
+
+      // Fetch weather independently — failure just hides the banner.
+      Map<String, dynamic>? weather;
+      try {
+        final w = await ApiService.getWeather(lat: widget.lat, lng: widget.lng);
+        if (w['available'] == true) weather = w;
+      } catch (_) {
+        // weather unavailable — screen still works fine without it
+      }
+
+      if (!mounted) return;
       setState(() {
         _nearby = rawNearby;
-        _weather = results[1];
+        _weather = weather;
         _isLoading = false;
       });
     } on ApiException catch (e) {

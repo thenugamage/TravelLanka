@@ -170,10 +170,13 @@ class _ChatScreenState extends State<ChatScreen>
         setState(() => _isLoading = false);
         _addBotMessage('Sorry, something went wrong: ${e.message}');
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         setState(() => _isLoading = false);
-        _addBotMessage('Connection error. Please check your network and try again.');
+        final msg = e.toString().toLowerCase().contains('timeout')
+            ? 'The server is taking longer than usual. Please try again.'
+            : 'Connection error. Please check your network and try again.';
+        _addBotMessage(msg);
       }
     }
   }

@@ -127,7 +127,7 @@ class ApiService {
             'user_profile': ?userProfile,
           }),
         )
-        .timeout(const Duration(seconds: 45));
+        .timeout(const Duration(seconds: 90));
     return _parse(res) as Map<String, dynamic>;
   }
 

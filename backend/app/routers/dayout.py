@@ -26,7 +26,7 @@ def dayout_chat(req: DayOutChatRequest, db: Session = Depends(get_db)):
     if not req.current_plan:
         try:
             extraction = extract_dayout_profile(history_dicts, curr_profile_dict)
-            profile = extraction.profile
+            profile = DayOutProfile(**extraction.profile.model_dump())
 
             if not extraction.is_complete:
                 return DayOutChatResponse(
@@ -75,7 +75,7 @@ def dayout_chat(req: DayOutChatRequest, db: Session = Depends(get_db)):
     # ── Modification phase (plan exists, user wants changes) ──────────────────
     try:
         extraction = extract_dayout_profile(history_dicts, curr_profile_dict)
-        profile = extraction.profile
+        profile = DayOutProfile(**extraction.profile.model_dump())
 
         plan = generate_dayout_plan(db, profile)
         if not plan:

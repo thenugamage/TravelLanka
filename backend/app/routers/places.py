@@ -212,10 +212,7 @@ def get_weather_endpoint(
     """
     weather = get_weather(lat, lng)
     if not weather:
-        raise HTTPException(
-            status_code=503,
-            detail="Weather data unavailable. Check OPENWEATHER_API_KEY.",
-        )
+        return WeatherResponse(available=False)
     return _weather_to_schema(weather)
 
 
