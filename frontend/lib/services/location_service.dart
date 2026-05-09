@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart';
 import 'package:geolocator/geolocator.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'api_service.dart';
 
 // ── State ──────────────────────────────────────────────────────────────────────
 
@@ -97,40 +98,79 @@ class LocationService extends ChangeNotifier {
   static const _kLat = 'loc_lat';
   static const _kLng = 'loc_lng';
   static const _kPlace = 'loc_place';
+  static const _kTimestamp = 'loc_timestamp';
 
-  // ── Init: restore last known position ─────────────────────────────────────
+  // Cache is valid for 30 minutes
+  static const _cacheMaxAgeMs = 30 * 60 * 1000;
+
+  // ── Init: restore last known position (only if cache is fresh) ────────────
 
   Future<void> init() async {
     final prefs = await SharedPreferences.getInstance();
     final lat = prefs.getDouble(_kLat);
     final lng = prefs.getDouble(_kLng);
     final place = prefs.getString(_kPlace);
-    if (lat != null && lng != null) {
-      final pos = Position(
-        latitude: lat,
-        longitude: lng,
-        timestamp: DateTime.now(),
-        accuracy: 0,
-        altitude: 0,
-        altitudeAccuracy: 0,
-        heading: 0,
-        headingAccuracy: 0,
-        speed: 0,
-        speedAccuracy: 0,
-      );
-      _state = LocationState(
-        status: LocationStatus.located,
-        position: pos,
-        nearestPlace: place,
-      );
-      notifyListeners();
-    }
+    final ts = prefs.getInt(_kTimestamp) ?? 0;
+
+    if (lat == null || lng == null) return;
+
+    final ageMs = DateTime.now().millisecondsSinceEpoch - ts;
+    if (ageMs > _cacheMaxAgeMs) return; // stale — don't show outdated location
+
+    final pos = Position(
+      latitude: lat,
+      longitude: lng,
+      timestamp: DateTime.fromMillisecondsSinceEpoch(ts),
+      accuracy: 50, // reasonable estimate for a recently cached fix
+      altitude: 0,
+      altitudeAccuracy: 0,
+      heading: 0,
+      headingAccuracy: 0,
+      speed: 0,
+      speedAccuracy: 0,
+    );
+    _state = LocationState(
+      status: LocationStatus.located,
+      position: pos,
+      nearestPlace: place,
+    );
+    notifyListeners();
   }
 
   // ── One-shot location fetch ────────────────────────────────────────────────
 
   Future<LocationState> getCurrentLocation() async {
     _setState(_state.copyWith(status: LocationStatus.requesting, error: null));
+
+    // In debug builds the app runs on an Android emulator on the developer's
+    // laptop. Ask the backend (same machine) for the real WiFi-based location.
+    // Do NOT fall through to device GPS — the emulator GPS is always wrong.
+    if (kDebugMode) {
+      final data = await ApiService.getLaptopLocation();
+      if (data != null) {
+        final pos = Position(
+          latitude:         (data['lat']      as num).toDouble(),
+          longitude:        (data['lng']      as num).toDouble(),
+          accuracy:         (data['accuracy'] as num).toDouble(),
+          timestamp:        DateTime.now(),
+          altitude:         0,
+          altitudeAccuracy: 0,
+          heading:          0,
+          headingAccuracy:  0,
+          speed:            0,
+          speedAccuracy:    0,
+        );
+        return _applyPosition(pos);
+      }
+      // Backend returned null (503 / unreachable). Tell the developer clearly
+      // instead of silently returning the emulator's fake default location.
+      return _setError(
+        'Could not get real location from backend.\n'
+        'Enable Windows Location Services:\n'
+        'Settings → Privacy & Security → Location → On',
+        LocationStatus.error,
+      );
+    }
 
     // 1. Check if location services are enabled
     final serviceEnabled = await Geolocator.isLocationServiceEnabled();
@@ -154,17 +194,38 @@ class LocationService extends ChangeNotifier {
           LocationStatus.denied);
     }
 
-    // 3. Get position
+    // 3. Get position — try fresh GPS first, fall back to last known on timeout
     try {
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.high,
-          timeLimit: Duration(seconds: 15),
-        ),
-      );
-      return _applyPosition(pos);
+      final locationSettings = defaultTargetPlatform == TargetPlatform.android
+          ? AndroidSettings(
+              accuracy: LocationAccuracy.high,
+              forceLocationManager: false, // use Fused Location Provider
+            )
+          : const LocationSettings(accuracy: LocationAccuracy.high);
+
+      Position? pos;
+      try {
+        pos = await Geolocator.getCurrentPosition(
+          locationSettings: locationSettings,
+        ).timeout(const Duration(seconds: 20));
+      } on TimeoutException {
+        // GPS took too long — try the last known position instead
+        pos = await Geolocator.getLastKnownPosition();
+      }
+
+      if (pos != null) return _applyPosition(pos);
+      return _setError(
+          'Could not determine your location. Please try again.',
+          LocationStatus.error);
     } catch (e) {
-      return _setError('Could not get location: $e', LocationStatus.error);
+      // Any other error — still try last known before giving up
+      try {
+        final last = await Geolocator.getLastKnownPosition();
+        if (last != null) return _applyPosition(last);
+      } catch (_) {}
+      return _setError(
+          'Could not get location. Check GPS and try again.',
+          LocationStatus.error);
     }
   }
 
@@ -254,6 +315,7 @@ class LocationService extends ChangeNotifier {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setDouble(_kLat, pos.latitude);
     await prefs.setDouble(_kLng, pos.longitude);
+    await prefs.setInt(_kTimestamp, DateTime.now().millisecondsSinceEpoch);
     if (place != null) {
       await prefs.setString(_kPlace, place);
     } else {

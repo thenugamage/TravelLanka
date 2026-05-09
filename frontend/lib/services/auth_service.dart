@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api_service.dart';
@@ -7,7 +8,7 @@ import 'preferences_service.dart';
 class AuthService {
   static const _kToken = 'auth_token';
   static const _kEmail = 'user_email';
-  static const _kName = 'user_name';
+  static const _kName  = 'user_name';
 
   static final _googleSignIn = GoogleSignIn();
 
@@ -46,7 +47,9 @@ class AuthService {
         case 2: payload += '==';
         case 3: payload += '=';
       }
-      final data = jsonDecode(utf8.decode(base64Decode(payload))) as Map<String, dynamic>;
+      final data = jsonDecode(
+        utf8.decode(base64Decode(payload)),
+      ) as Map<String, dynamic>;
       final exp = data['exp'] as int?;
       if (exp == null) return false;
       return DateTime.now().millisecondsSinceEpoch >= exp * 1000;
@@ -98,19 +101,31 @@ class AuthService {
     );
   }
 
+  // ── Firebase — email verification only ───────────────────────────────────
+  // Creates a temporary Firebase user solely to send a verification email.
+  // The user is deleted from Firebase after backend registration completes,
+  // so all permanent user data lives only in the backend database.
+
+  static Future<void> registerWithFirebase({
+    required String email,
+    required String password,
+  }) async {
+    final cred = await FirebaseAuth.instance
+        .createUserWithEmailAndPassword(email: email, password: password);
+    await cred.user?.sendEmailVerification();
+  }
+
   // ── Google Sign-In ────────────────────────────────────────────────────────
+  // Uses google_sign_in directly. The Google ID token is validated by the
+  // backend (/auth/google) and the user record lives only in the backend DB.
 
   static Future<void> signInWithGoogle() async {
     final account = await _googleSignIn.signIn();
-    if (account == null) {
-      throw Exception('Google sign-in was cancelled.');
-    }
+    if (account == null) throw Exception('Google sign-in was cancelled.');
 
-    final auth = await account.authentication;
+    final auth    = await account.authentication;
     final idToken = auth.idToken;
-    if (idToken == null) {
-      throw Exception('Could not retrieve Google ID token.');
-    }
+    if (idToken == null) throw Exception('Could not retrieve Google ID token.');
 
     final tokenData = await ApiService.googleLogin(idToken: idToken);
     final token = tokenData['access_token'] as String;
@@ -122,4 +137,15 @@ class AuthService {
       name: (user['full_name'] ?? user['email']) as String,
     );
   }
+
+  // ── Email OTP (backend SMTP) ──────────────────────────────────────────────
+
+  static Future<void> sendEmailOtp({required String email}) =>
+      ApiService.sendEmailOtp(email: email);
+
+  static Future<void> verifyEmailOtp({
+    required String email,
+    required String code,
+  }) =>
+      ApiService.verifyEmailOtp(email: email, code: code);
 }

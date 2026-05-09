@@ -43,7 +43,6 @@ class _HomeScreenState extends State<HomeScreen> {
       context,
       MaterialPageRoute(builder: (_) => const ProfileScreen()),
     );
-    // Refresh name in case user edited it on the profile page
     _loadUser();
   }
 
@@ -57,9 +56,7 @@ class _HomeScreenState extends State<HomeScreen> {
           SafeArea(
             child: _isLoading
                 ? const Center(
-                    child: CircularProgressIndicator(
-                      color: Color(0xFF33A1FD),
-                    ),
+                    child: CircularProgressIndicator(color: Color(0xFF33A1FD)),
                   )
                 : _buildContent(),
           ),
@@ -74,10 +71,7 @@ class _HomeScreenState extends State<HomeScreen> {
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
-          colors: [
-            Color(0xFF1A2340),
-            Color(0xFF141115),
-          ],
+          colors: [Color(0xFF1A2340), Color(0xFF141115)],
           stops: [0.0, 0.45],
         ),
       ),
@@ -87,9 +81,9 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget _buildContent() {
     return Column(
       children: [
-        const SizedBox(height: 20),
+        const SizedBox(height: 16),
         _buildHeader(),
-        const SizedBox(height: 28),
+        const SizedBox(height: 18),
         Expanded(child: _buildBody()),
       ],
     );
@@ -150,23 +144,70 @@ class _HomeScreenState extends State<HomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           _buildWelcomeCard(),
-          const SizedBox(height: 16),
+          const SizedBox(height: 12),
           _buildLocationCard(),
-          const SizedBox(height: 12),
-          _buildDayOutBanner(),
-          const SizedBox(height: 12),
-          _buildSmartPlannerBanner(),
-          const SizedBox(height: 20),
+          const SizedBox(height: 14),
+
+          // ── Two dominant hero cards ──────────────────────────────────────
+          Row(
+            children: [
+              Expanded(
+                child: _buildHeroCard(
+                  icon: Icons.map_outlined,
+                  title: loc.planTrip,
+                  subtitle: 'Build your Sri Lanka itinerary',
+                  gradientColors: const [Color(0xFF1A3060), Color(0xFF0E1830)],
+                  borderColor: Color(0xFF2176FF),
+                  iconColor: const Color(0xFF33A1FD),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const PlanTripScreen()),
+                  ),
+                ),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: _buildHeroCard(
+                  icon: Icons.wb_sunny_outlined,
+                  title: loc.planADayOut,
+                  subtitle: 'Quick spontaneous local adventure',
+                  gradientColors: const [Color(0xFF3A1C08), Color(0xFF1E0E00)],
+                  borderColor: Color(0xFFFF8C42),
+                  iconColor: const Color(0xFFFF8C42),
+                  onTap: () => Navigator.push(
+                    context,
+                    MaterialPageRoute(builder: (_) => const DayOutScreen()),
+                  ),
+                ),
+              ),
+            ],
+          ),
+
+          const SizedBox(height: 10),
+
+          // ── Smart Day Planner — secondary strip ──────────────────────────
+          _buildSecondaryStrip(
+            icon: Icons.auto_awesome,
+            label: loc.smartDayPlanner,
+            sublabel: 'Weather-aware plan with real-time places',
+            color: const Color(0xFF33A1FD),
+            onTap: () => Navigator.push(
+              context,
+              MaterialPageRoute(builder: (_) => const SmartPlannerScreen()),
+            ),
+          ),
+
+          const SizedBox(height: 18),
           Text(
             loc.quickActions.toUpperCase(),
             style: const TextStyle(
-              color: Color(0xFFCCCCCC),
-              fontSize: 13,
+              color: Color(0xFFAAAAAA),
+              fontSize: 11,
               fontWeight: FontWeight.w600,
               letterSpacing: 0.8,
             ),
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 12),
           _buildQuickActions(),
           const SizedBox(height: 32),
         ],
@@ -174,55 +215,57 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
+  // ── Compact welcome card ─────────────────────────────────────────────────
+
   Widget _buildWelcomeCard() {
     final loc = AppLocalizations.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(28),
+      borderRadius: BorderRadius.circular(22),
       child: BackdropFilter(
         filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
         child: Container(
           width: double.infinity,
-          padding: const EdgeInsets.all(26),
+          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
           decoration: BoxDecoration(
             color: const Color(0xFF2176FF).withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(28),
+            borderRadius: BorderRadius.circular(22),
             border: Border.all(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.30)),
+                color: const Color(0xFF2176FF).withValues(alpha: 0.28)),
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
+          child: Row(
             children: [
-              Text(
-                loc.welcomeBack,
-                style: const TextStyle(
-                  color: Color(0xFFCCCCCC),
-                  fontSize: 15,
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      loc.welcomeBack,
+                      style: const TextStyle(
+                          color: Color(0xFFAAAAAA), fontSize: 12),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      _userName,
+                      style: GoogleFonts.dancingScript(
+                        fontSize: 28,
+                        fontWeight: FontWeight.w700,
+                        color: const Color(0xFFFDFFFC),
+                      ),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  ],
                 ),
               ),
-              const SizedBox(height: 6),
-              Text(
-                _userName,
-                style: GoogleFonts.dancingScript(
-                  fontSize: 36,
-                  fontWeight: FontWeight.w700,
-                  color: const Color(0xFFFDFFFC),
-                ),
-              ),
-              const SizedBox(height: 14),
-              Text(
-                loc.homeSubtitle,
-                style: const TextStyle(
-                  color: Color(0xFFE6E6E6),
-                  fontSize: 13,
-                  height: 1.5,
-                ),
-              ),
+              const Text('🌴', style: TextStyle(fontSize: 26)),
             ],
           ),
         ),
       ),
     );
   }
+
+  // ── Location card ────────────────────────────────────────────────────────
 
   Widget _buildLocationCard() {
     return ListenableBuilder(
@@ -232,36 +275,35 @@ class _HomeScreenState extends State<HomeScreen> {
         final loc = LocationService.instance.state;
         final isRequesting = loc.status == LocationStatus.requesting;
         final hasLocation = loc.hasLocation;
-        final accent = hasLocation
-            ? const Color(0xFF40C9A2)
-            : const Color(0xFF2176FF);
+        final accent =
+            hasLocation ? const Color(0xFF40C9A2) : const Color(0xFF2176FF);
 
         return ClipRRect(
-          borderRadius: BorderRadius.circular(18),
+          borderRadius: BorderRadius.circular(16),
           child: BackdropFilter(
             filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
             child: Container(
               width: double.infinity,
               padding:
-                  const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
+                  const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
               decoration: BoxDecoration(
                 color: accent.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                    color: accent.withValues(alpha: 0.30)),
+                borderRadius: BorderRadius.circular(16),
+                border:
+                    Border.all(color: accent.withValues(alpha: 0.28)),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 38,
-                    height: 38,
+                    width: 32,
+                    height: 32,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: accent.withValues(alpha: 0.13),
                     ),
                     child: isRequesting
                         ? Padding(
-                            padding: const EdgeInsets.all(10),
+                            padding: const EdgeInsets.all(8),
                             child: CircularProgressIndicator(
                                 color: accent, strokeWidth: 2),
                           )
@@ -270,23 +312,24 @@ class _HomeScreenState extends State<HomeScreen> {
                                 ? Icons.my_location
                                 : Icons.location_searching,
                             color: accent,
-                            size: 18),
+                            size: 15),
                   ),
-                  const SizedBox(width: 12),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
                         Text(
-                          hasLocation ? strings.yourLocation : strings.locationUnknown,
+                          hasLocation
+                              ? strings.yourLocation
+                              : strings.locationUnknown,
                           style: TextStyle(
                             color: accent,
-                            fontSize: 11,
+                            fontSize: 10,
                             fontWeight: FontWeight.w700,
-                            letterSpacing: 0.5,
+                            letterSpacing: 0.4,
                           ),
                         ),
-                        const SizedBox(height: 2),
                         Text(
                           hasLocation
                               ? loc.displayName
@@ -299,9 +342,32 @@ class _HomeScreenState extends State<HomeScreen> {
                       ],
                     ),
                   ),
-                  const SizedBox(width: 8),
-                  // "Explore Nearby" — only when we have coords
-                  if (hasLocation)
+                  const SizedBox(width: 6),
+                  if (hasLocation) ...[
+                    GestureDetector(
+                      onTap: isRequesting
+                          ? null
+                          : () =>
+                              LocationService.instance.getCurrentLocation(),
+                      child: Container(
+                        width: 28,
+                        height: 28,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: accent.withValues(alpha: 0.12),
+                          border: Border.all(
+                              color: accent.withValues(alpha: 0.35)),
+                        ),
+                        child: isRequesting
+                            ? Padding(
+                                padding: const EdgeInsets.all(6),
+                                child: CircularProgressIndicator(
+                                    color: accent, strokeWidth: 1.5),
+                              )
+                            : Icon(Icons.refresh, color: accent, size: 13),
+                      ),
+                    ),
+                    const SizedBox(width: 6),
                     GestureDetector(
                       onTap: () => Navigator.push(
                         context,
@@ -315,7 +381,7 @@ class _HomeScreenState extends State<HomeScreen> {
                       ),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: accent.withValues(alpha: 0.15),
                           borderRadius: BorderRadius.circular(10),
@@ -326,8 +392,8 @@ class _HomeScreenState extends State<HomeScreen> {
                           mainAxisSize: MainAxisSize.min,
                           children: [
                             Icon(Icons.place_outlined,
-                                color: accent, size: 13),
-                            const SizedBox(width: 4),
+                                color: accent, size: 12),
+                            const SizedBox(width: 3),
                             Text(strings.nearby,
                                 style: TextStyle(
                                     color: accent,
@@ -336,16 +402,16 @@ class _HomeScreenState extends State<HomeScreen> {
                           ],
                         ),
                       ),
-                    )
-                  else
+                    ),
+                  ] else
                     GestureDetector(
                       onTap: isRequesting
                           ? null
-                          : () => LocationService.instance
-                              .getCurrentLocation(),
+                          : () =>
+                              LocationService.instance.getCurrentLocation(),
                       child: Container(
                         padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 6),
+                            horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
                           color: const Color(0xFF2176FF)
                               .withValues(alpha: 0.13),
@@ -372,78 +438,142 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildDayOutBanner() {
-    final loc = AppLocalizations.of(context);
+  // ── Hero card — dominant primary feature ─────────────────────────────────
+
+  Widget _buildHeroCard({
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required List<Color> gradientColors,
+    required Color borderColor,
+    required Color iconColor,
+    required VoidCallback onTap,
+  }) {
     return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const DayOutScreen()),
+      onTap: onTap,
+      child: Container(
+        height: 128,
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: gradientColors,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: borderColor.withValues(alpha: 0.50)),
+          boxShadow: [
+            BoxShadow(
+              color: borderColor.withValues(alpha: 0.18),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        padding: const EdgeInsets.all(16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Container(
+              width: 38,
+              height: 38,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: iconColor.withValues(alpha: 0.18),
+              ),
+              child: Icon(icon, color: iconColor, size: 20),
+            ),
+            const Spacer(),
+            Text(
+              title,
+              style: const TextStyle(
+                color: Color(0xFFFDFFFC),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+            const SizedBox(height: 3),
+            Text(
+              subtitle,
+              style: TextStyle(
+                color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
+                fontSize: 10,
+                height: 1.3,
+              ),
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+            ),
+          ],
+        ),
       ),
+    );
+  }
+
+  // ── Secondary strip — lower-priority feature ─────────────────────────────
+
+  Widget _buildSecondaryStrip({
+    required IconData icon,
+    required String label,
+    required String sublabel,
+    required Color color,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      onTap: onTap,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(14),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+            padding:
+                const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
             decoration: BoxDecoration(
-              color: const Color(0xFFFF8C42).withValues(alpha: 0.08),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: const Color(0xFFFF8C42).withValues(alpha: 0.40),
-              ),
+              color: color.withValues(alpha: 0.07),
+              borderRadius: BorderRadius.circular(14),
+              border:
+                  Border.all(color: color.withValues(alpha: 0.28)),
             ),
             child: Row(
               children: [
                 Container(
-                  width: 46,
-                  height: 46,
+                  width: 30,
+                  height: 30,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFFF8C42).withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFFFF8C42).withValues(alpha: 0.30),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
+                    color: color.withValues(alpha: 0.15),
                   ),
-                  child: const Icon(
-                    Icons.wb_sunny_outlined,
-                    color: Color(0xFFFF8C42),
-                    size: 22,
-                  ),
+                  child: Icon(icon, color: color, size: 15),
                 ),
-                const SizedBox(width: 14),
+                const SizedBox(width: 10),
                 Expanded(
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        loc.planADayOut,
+                        label,
                         style: const TextStyle(
                           color: Color(0xFFFDFFFC),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 13,
+                          fontWeight: FontWeight.w600,
                         ),
                       ),
-                      const SizedBox(height: 3),
                       Text(
-                        loc.planDayOutDesc,
+                        sublabel,
                         style: TextStyle(
-                          color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
-                          fontSize: 12,
+                          color: const Color(0xFFAAAAAA)
+                              .withValues(alpha: 0.80),
+                          fontSize: 11,
                         ),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ],
                   ),
                 ),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  color: Color(0xFFFF8C42),
-                  size: 14,
-                ),
+                Icon(Icons.chevron_right,
+                    color: color.withValues(alpha: 0.6), size: 16),
               ],
             ),
           ),
@@ -452,98 +582,13 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _buildSmartPlannerBanner() {
-    final loc = AppLocalizations.of(context);
-    return GestureDetector(
-      onTap: () => Navigator.push(
-        context,
-        MaterialPageRoute(builder: (_) => const SmartPlannerScreen()),
-      ),
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            width: double.infinity,
-            padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
-            decoration: BoxDecoration(
-              color: const Color(0xFF2176FF).withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(22),
-              border: Border.all(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.35),
-              ),
-            ),
-            child: Row(
-              children: [
-                Container(
-                  width: 46,
-                  height: 46,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: const Color(0xFF2176FF).withValues(alpha: 0.15),
-                    boxShadow: [
-                      BoxShadow(
-                        color: const Color(0xFF2176FF).withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        spreadRadius: 2,
-                      ),
-                    ],
-                  ),
-                  child: const Icon(
-                    Icons.auto_awesome,
-                    color: Color(0xFF33A1FD),
-                    size: 22,
-                  ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        loc.smartDayPlanner,
-                        style: const TextStyle(
-                          color: Color(0xFFFDFFFC),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Text(
-                        loc.smartPlannerDesc,
-                        style: TextStyle(
-                          color: const Color(0xFFCCCCCC).withValues(alpha: 0.75),
-                          fontSize: 12,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                const Icon(
-                  Icons.arrow_forward_ios,
-                  color: Color(0xFF33A1FD),
-                  size: 14,
-                ),
-              ],
-            ),
-          ),
-        ),
-      ),
-    );
-  }
+  // ── Quick actions grid (Plan Trip promoted, so 5 items remain) ────────────
 
   Widget _buildQuickActions() {
     final loc = AppLocalizations.of(context);
     void push(Widget w) =>
         Navigator.push(context, MaterialPageRoute(builder: (_) => w));
     final actions = [
-      _ActionItem(
-        icon: Icons.map_outlined,
-        label: loc.planTrip,
-        color: const Color(0xFF2176FF),
-        glowColor: const Color(0xFF2176FF),
-        onTap: () => push(const PlanTripScreen()),
-      ),
       _ActionItem(
         icon: Icons.chat_bubble_outline,
         label: loc.aiChat,
@@ -581,13 +626,14 @@ class _HomeScreenState extends State<HomeScreen> {
       ),
     ];
 
+    // 5 items: 2 + 2 + 1 (last row centred)
     return GridView.count(
       crossAxisCount: 2,
       shrinkWrap: true,
       physics: const NeverScrollableScrollPhysics(),
-      crossAxisSpacing: 14,
-      mainAxisSpacing: 14,
-      childAspectRatio: 1.35,
+      crossAxisSpacing: 12,
+      mainAxisSpacing: 12,
+      childAspectRatio: 1.4,
       children: actions.map(_buildActionCard).toList(),
     );
   }
@@ -596,41 +642,41 @@ class _HomeScreenState extends State<HomeScreen> {
     return GestureDetector(
       onTap: item.onTap,
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(22),
+        borderRadius: BorderRadius.circular(18),
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
             decoration: BoxDecoration(
               color: const Color(0xFF141115).withValues(alpha: 0.70),
-              borderRadius: BorderRadius.circular(22),
+              borderRadius: BorderRadius.circular(18),
               border: Border.all(
-                  color: item.color.withValues(alpha: 0.30), width: 1),
+                  color: item.color.withValues(alpha: 0.28), width: 1),
             ),
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Container(
-                  width: 48,
-                  height: 48,
+                  width: 42,
+                  height: 42,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     color: item.color.withValues(alpha: 0.12),
                     boxShadow: [
                       BoxShadow(
-                        color: item.glowColor.withValues(alpha: 0.25),
-                        blurRadius: 12,
-                        spreadRadius: 2,
+                        color: item.glowColor.withValues(alpha: 0.22),
+                        blurRadius: 10,
+                        spreadRadius: 1,
                       ),
                     ],
                   ),
-                  child: Icon(item.icon, color: item.color, size: 24),
+                  child: Icon(item.icon, color: item.color, size: 20),
                 ),
-                const SizedBox(height: 10),
+                const SizedBox(height: 7),
                 Text(
                   item.label,
                   style: const TextStyle(
                     color: Color(0xFFFDFFFC),
-                    fontSize: 13,
+                    fontSize: 12,
                     fontWeight: FontWeight.w600,
                   ),
                 ),

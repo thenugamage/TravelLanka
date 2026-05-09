@@ -34,10 +34,17 @@ class ApiService {
       );
     }
     if (res.statusCode >= 200 && res.statusCode < 300) return body;
-    final detail = body is Map
-        ? (body['detail'] ?? 'Request failed')
-        : 'Request failed';
-    throw ApiException(detail.toString(), statusCode: res.statusCode);
+    final rawDetail = body is Map ? body['detail'] : null;
+    String detail;
+    if (rawDetail is List && rawDetail.isNotEmpty) {
+      final first = rawDetail.first;
+      detail = first is Map
+          ? (first['msg']?.toString() ?? 'Validation error')
+          : first.toString();
+    } else {
+      detail = rawDetail?.toString() ?? 'Request failed';
+    }
+    throw ApiException(detail, statusCode: res.statusCode);
   }
 
   // ── Auth ──────────────────────────────────────────────────────────────────
@@ -76,6 +83,33 @@ class ApiService {
         )
         .timeout(const Duration(seconds: 15));
     return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// POST /auth/send-email-otp  — generates and emails a 6-digit code
+  static Future<void> sendEmailOtp({required String email}) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/auth/send-email-otp'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'email': email}),
+        )
+        .timeout(const Duration(seconds: 20));
+    _parse(res);
+  }
+
+  /// POST /auth/verify-email-otp  — validates the 6-digit code
+  static Future<void> verifyEmailOtp({
+    required String email,
+    required String code,
+  }) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/auth/verify-email-otp'),
+          headers: _jsonHeaders(),
+          body: jsonEncode({'email': email, 'code': code}),
+        )
+        .timeout(const Duration(seconds: 15));
+    _parse(res);
   }
 
   /// GET /auth/me  →  UserOut
@@ -277,6 +311,44 @@ class ApiService {
         .get(uri, headers: _jsonHeaders())
         .timeout(const Duration(seconds: 20));
     return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET http://10.0.2.2:8001/location
+  /// Calls the host-side location server (tools/location_server.py) which
+  /// runs on Windows and does a WiFi scan → Google Geolocation API call.
+  /// Separate from Docker — must be running: python tools/location_server.py
+  static Future<Map<String, dynamic>?> getLaptopLocation() async {
+    try {
+      final res = await http
+          .get(Uri.parse('http://10.0.2.2:8001/location'))
+          .timeout(const Duration(seconds: 18));
+      if (res.statusCode == 200) {
+        return jsonDecode(res.body) as Map<String, dynamic>;
+      }
+    } catch (_) {}
+    return null;
+  }
+
+  /// GET /places/here  →  {found, name?, type?}
+  /// Returns the venue the user is physically at (100 m radius search).
+  /// Returns null when no venue is found or on network error.
+  static Future<Map<String, dynamic>?> getVenueHere({
+    required double lat,
+    required double lng,
+  }) async {
+    final uri = Uri.parse('$_base/places/here').replace(queryParameters: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+    });
+    try {
+      final res = await http
+          .get(uri, headers: _jsonHeaders())
+          .timeout(const Duration(seconds: 8));
+      final data = _parse(res) as Map<String, dynamic>;
+      return data['found'] == true ? data : null;
+    } catch (_) {
+      return null;
+    }
   }
 
   /// GET /places/details/{place_id}  →  PlaceDetailsResponse

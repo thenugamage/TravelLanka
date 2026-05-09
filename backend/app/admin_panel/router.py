@@ -10,6 +10,8 @@ from sqlalchemy.orm import Session
 
 from app.core.config import ADMIN_PASSWORD
 from app.core.db import get_db
+from sqlalchemy import func
+
 from app.models.attraction import Attraction
 from app.models.destination import Destination
 from app.models.event import Event
@@ -562,3 +564,46 @@ def event_delete(event_id: int, request: Request, db: Session = Depends(get_db))
         db.commit()
         _flash(request, f"Event '{item.name}' deleted.", "warning")
     return RedirectResponse("/admin/events", status_code=302)
+
+
+# ── Users ─────────────────────────────────────────────────────────────────────
+
+@router.get("/users", response_class=HTMLResponse)
+def users_list(request: Request, db: Session = Depends(get_db)):
+    if not _is_admin(request):
+        return RedirectResponse("/admin/login", status_code=302)
+    users = db.query(User).order_by(User.id).all()
+    itinerary_counts = dict(
+        db.query(ItineraryPlan.user_id, func.count(ItineraryPlan.id))
+        .group_by(ItineraryPlan.user_id)
+        .all()
+    )
+    flash = _pop_flash(request)
+    return templates.TemplateResponse("users/list.html", {
+        "request": request, "users": users, "itinerary_counts": itinerary_counts, "flash": flash,
+    })
+
+
+@router.post("/users/{user_id}/toggle")
+def user_toggle_active(user_id: int, request: Request, db: Session = Depends(get_db)):
+    if not _is_admin(request):
+        return RedirectResponse("/admin/login", status_code=302)
+    user = db.query(User).get(user_id)
+    if user:
+        user.is_active = not user.is_active
+        db.commit()
+        status = "activated" if user.is_active else "deactivated"
+        _flash(request, f"User '{user.email}' {status}.", "success" if user.is_active else "warning")
+    return RedirectResponse("/admin/users", status_code=302)
+
+
+@router.post("/users/{user_id}/delete")
+def user_delete(user_id: int, request: Request, db: Session = Depends(get_db)):
+    if not _is_admin(request):
+        return RedirectResponse("/admin/login", status_code=302)
+    user = db.query(User).get(user_id)
+    if user:
+        db.delete(user)
+        db.commit()
+        _flash(request, f"User '{user.email}' deleted.", "warning")
+    return RedirectResponse("/admin/users", status_code=302)

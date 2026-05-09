@@ -55,6 +55,10 @@ class _SignInScreenState extends State<SignInScreen> {
       _showError('Please enter your email and password.');
       return;
     }
+    if (!RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$').hasMatch(email)) {
+      _showError('Please enter a valid email address.');
+      return;
+    }
 
     setState(() => _isLoading = true);
     try {

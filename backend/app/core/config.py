@@ -19,10 +19,19 @@ STAYEASY_API_URL = os.getenv("STAYEASY_API_URL", "").strip()
 # JWT Auth Configuration
 SECRET_KEY = os.getenv("SECRET_KEY", "changeme-insecure-secret-key").strip()
 ALGORITHM = "HS256"
-ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10"))  # 10 minutes
+ACCESS_TOKEN_EXPIRE_MINUTES = int(os.getenv("ACCESS_TOKEN_EXPIRE_MINUTES", "10080"))  # 7 days
 
 # Admin panel
 ADMIN_PASSWORD = os.getenv("ADMIN_PASSWORD", "admin123")
+
+# SMTP — email OTP delivery
+# Set SMTP_USER + SMTP_PASSWORD in your .env to activate real email sending.
+# Without them the OTP is printed to the server console (safe for local dev).
+SMTP_HOST     = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT     = int(os.getenv("SMTP_PORT", "465"))   # 465 = SSL, 587 = STARTTLS
+SMTP_USER     = os.getenv("SMTP_USER", "")           # your Gmail address
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "").replace(" ", "")  # Gmail App Password (strip spaces from display format)
+SMTP_FROM     = os.getenv("SMTP_FROM", "")           # defaults to SMTP_USER if blank
 
 # Sri Lanka fuel pricing â€” update via env var when CPC/IOC adjusts pump prices
 # Petrol 92 octane (Lanka IOC / CPC), LKR per litre

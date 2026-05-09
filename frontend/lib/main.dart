@@ -1,10 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:firebase_core/firebase_core.dart';
 import 'l10n/app_localizations.dart';
-import 'screens/landing_page.dart';
-import 'screens/home_screen.dart';
-import 'services/auth_service.dart';
+import 'screens/splash_screen.dart';
 import 'services/locale_service.dart';
 import 'services/location_service.dart';
 import 'services/preferences_service.dart';
@@ -25,6 +24,7 @@ Future<void> saveThemePref(bool isDark) async {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  await Firebase.initializeApp();
   await _loadThemePref();
   await LocationService.instance.init();
   await LocaleService.instance.init();
@@ -94,31 +94,9 @@ class TravelLankaApp extends StatelessWidget {
           locale: LocaleService.instance.locale,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
           supportedLocales: AppLocalizations.supportedLocales,
-          home: const _AuthGate(),
+          home: const SplashScreen(),
         ),
       ),
-    );
-  }
-}
-
-class _AuthGate extends StatelessWidget {
-  const _AuthGate();
-
-  @override
-  Widget build(BuildContext context) {
-    return FutureBuilder<bool>(
-      future: AuthService.isLoggedIn(),
-      builder: (context, snapshot) {
-        if (snapshot.connectionState != ConnectionState.done) {
-          return const Scaffold(
-            backgroundColor: Color(0xFF2AABEE),
-            body: Center(
-              child: CircularProgressIndicator(color: Colors.white),
-            ),
-          );
-        }
-        return snapshot.data == true ? const HomeScreen() : const LandingPage();
-      },
     );
   }
 }

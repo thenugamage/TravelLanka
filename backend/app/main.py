@@ -14,6 +14,7 @@ from app.routers.chat import router as chat_router
 from app.routers.auth import router as auth_router
 from app.routers.dayout import router as dayout_router
 from app.routers.places import router as places_router
+from app.routers.laptop_location import router as laptop_location_router
 from app.admin_panel.router import router as admin_router
 
 # Import models for table registration
@@ -48,6 +49,7 @@ app.include_router(transport_edges_router)
 app.include_router(chat_router)
 app.include_router(dayout_router)
 app.include_router(places_router)
+app.include_router(laptop_location_router)
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router)
 

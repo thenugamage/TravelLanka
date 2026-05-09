@@ -1,4 +1,8 @@
-from datetime import timedelta
+import secrets
+import smtplib
+from datetime import datetime, timedelta, timezone
+from email.mime.multipart import MIMEMultipart
+from email.mime.text import MIMEText
 from typing import Annotated
 
 import httpx
@@ -13,6 +17,121 @@ from app.core.db import get_db
 from app.core.security import create_access_token, get_password_hash, verify_password
 from app.models.user import User
 from app.schemas.user import Token, TokenData, UserCreate, UserOut, UpdateProfileRequest, UserPreferences
+
+# ---------------------------------------------------------------------------
+# In-memory email OTP store
+# Keyed by email address. Works for single-worker (dev) deployments.
+# Swap for Redis in a multi-worker production setup.
+# ---------------------------------------------------------------------------
+
+_email_otps: dict[str, dict] = {}
+_OTP_EXPIRY_MINUTES = 10
+
+
+def _gen_otp() -> str:
+    """Cryptographically secure 6-digit code."""
+    return f"{secrets.randbelow(900000) + 100000}"
+
+
+def _store_otp(email: str, code: str) -> None:
+    _email_otps[email] = {
+        "code": code,
+        "expires_at": datetime.now(timezone.utc) + timedelta(minutes=_OTP_EXPIRY_MINUTES),
+    }
+
+
+def _check_and_consume_otp(email: str, code: str) -> bool:
+    """Returns True and deletes the entry if the code matches and is unexpired."""
+    entry = _email_otps.get(email)
+    if not entry:
+        return False
+    if datetime.now(timezone.utc) > entry["expires_at"]:
+        _email_otps.pop(email, None)
+        return False
+    if entry["code"] != code:
+        return False
+    _email_otps.pop(email, None)   # one-time use
+    return True
+
+
+def _send_otp_email(to_email: str, code: str) -> None:
+    """
+    Sends a branded OTP email via SMTP.
+    Falls back to console logging when SMTP_USER / SMTP_PASSWORD are not set
+    (safe for local development).
+    """
+    smtp_from = config.SMTP_FROM or config.SMTP_USER or "noreply@travellanka.com"
+
+    if not config.SMTP_USER or not config.SMTP_PASSWORD:
+        # Dev-mode: print code so the developer can copy it
+        print(f"\n{'='*50}")
+        print(f"  [DEV] Email OTP for {to_email}:  {code}")
+        print(f"{'='*50}\n")
+        return
+
+    msg = MIMEMultipart("alternative")
+    msg["Subject"] = "TravelLanka – Your Verification Code"
+    msg["From"]    = smtp_from
+    msg["To"]      = to_email
+
+    plain = (
+        f"Your TravelLanka verification code is: {code}\n\n"
+        f"This code expires in {_OTP_EXPIRY_MINUTES} minutes. "
+        "Do not share it with anyone."
+    )
+    html = f"""
+<html>
+<body style="margin:0;padding:0;background:#0E1320;font-family:sans-serif;">
+  <table width="100%" cellpadding="0" cellspacing="0" style="background:#0E1320;padding:40px 0;">
+    <tr><td align="center">
+      <table width="440" cellpadding="0" cellspacing="0"
+             style="background:#1A2035;border-radius:20px;overflow:hidden;">
+        <tr>
+          <td align="center" style="padding:32px 32px 0;">
+            <h2 style="color:#40C9A2;margin:0 0 6px;">TravelLanka</h2>
+            <p style="color:#888;margin:0 0 28px;font-size:14px;">Email Verification</p>
+            <p style="color:#DDDDDD;font-size:15px;margin:0 0 20px;">
+              Use the code below to verify your email address.
+            </p>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:0 32px;">
+            <div style="background:#0E1320;border-radius:14px;padding:22px 32px;
+                        letter-spacing:14px;font-size:38px;font-weight:bold;
+                        color:#2176FF;font-family:monospace;">
+              {code}
+            </div>
+          </td>
+        </tr>
+        <tr>
+          <td align="center" style="padding:24px 32px 32px;">
+            <p style="color:#666;font-size:13px;margin:0;">
+              This code expires in <strong style="color:#FDFFFC;">{_OTP_EXPIRY_MINUTES} minutes</strong>.
+              Do not share it with anyone.
+            </p>
+          </td>
+        </tr>
+      </table>
+    </td></tr>
+  </table>
+</body>
+</html>
+    """
+
+    msg.attach(MIMEText(plain, "plain"))
+    msg.attach(MIMEText(html, "html"))
+
+    if config.SMTP_PORT == 465:
+        with smtplib.SMTP_SSL(config.SMTP_HOST, config.SMTP_PORT) as srv:
+            srv.login(config.SMTP_USER, config.SMTP_PASSWORD)
+            srv.send_message(msg)
+    else:
+        with smtplib.SMTP(config.SMTP_HOST, config.SMTP_PORT) as srv:
+            srv.ehlo()
+            srv.starttls()
+            srv.login(config.SMTP_USER, config.SMTP_PASSWORD)
+            srv.send_message(msg)
 
 router = APIRouter()
 
@@ -298,3 +417,55 @@ def update_preferences(
     db.commit()
     db.refresh(current_user)
     return UserPreferences(**(current_user.preferences or {}))
+
+
+# ---------------------------------------------------------------------------
+# POST /auth/send-email-otp
+# ---------------------------------------------------------------------------
+
+class EmailOtpRequest(BaseModel):
+    email: str
+
+
+@router.post(
+    "/send-email-otp",
+    summary="Generate and email a 6-digit OTP to the given address",
+)
+def send_email_otp(body: EmailOtpRequest):
+    code = _gen_otp()
+    _store_otp(body.email, code)
+    try:
+        _send_otp_email(body.email, code)
+    except Exception as exc:
+        # Keep the code in the store so the client can retry without a new
+        # code being generated if the error was transient.
+        raise HTTPException(
+            status_code=status.HTTP_500_INTERNAL_SERVER_ERROR,
+            detail=(
+                "Failed to send verification email. "
+                "Check server SMTP configuration (SMTP_USER / SMTP_PASSWORD)."
+            ),
+        ) from exc
+    return {"message": "OTP sent"}
+
+
+# ---------------------------------------------------------------------------
+# POST /auth/verify-email-otp
+# ---------------------------------------------------------------------------
+
+class EmailOtpVerifyRequest(BaseModel):
+    email: str
+    code: str
+
+
+@router.post(
+    "/verify-email-otp",
+    summary="Verify the 6-digit email OTP",
+)
+def verify_email_otp(body: EmailOtpVerifyRequest):
+    if not _check_and_consume_otp(body.email, body.code):
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Invalid or expired verification code. Please request a new one.",
+        )
+    return {"message": "Email verified successfully"}

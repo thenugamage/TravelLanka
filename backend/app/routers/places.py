@@ -31,7 +31,7 @@ from app.schemas.places import (
     WeatherResponse,
 )
 from app.services.google_maps import google_maps_service
-from app.services.nearby_service import fetch_all_nearby
+from app.services.nearby_service import fetch_all_nearby, fetch_venue_here
 from app.services.smart_planner_service import plan_smart_dayout
 from app.services.weather_service import get_weather, is_outdoor_friendly
 
@@ -102,7 +102,28 @@ def get_nearby_places(
     )
 
 
-# ── 2. Place Details ──────────────────────────────────────────────────────────
+# ── 2. Venue Here (I am at …) ─────────────────────────────────────────────────
+
+@router.get("/here")
+def get_venue_here(
+    lat: float = Query(..., description="User latitude"),
+    lng: float = Query(..., description="User longitude"),
+):
+    """
+    Identify the specific venue the user is physically standing at.
+
+    Searches a tight 100 m radius and returns the closest named place with a
+    human-readable type label (hotel, restaurant, café, attraction …).
+    Used to power the AI chat context line "I am currently at [Venue]".
+    Returns {"found": false} when no venue is detected within range.
+    """
+    result = fetch_venue_here(lat, lng)
+    if result is None:
+        return {"found": False}
+    return {"found": True, "name": result["name"], "type": result.get("type")}
+
+
+# ── 3. Place Details ──────────────────────────────────────────────────────────
 
 @router.get("/details/{place_id}", response_model=PlaceDetailsResponse)
 def get_place_details(place_id: str):

@@ -113,6 +113,74 @@ def _parse(r: dict) -> Optional[NearbyPlace]:
 
 # ── public API ────────────────────────────────────────────────────────────────
 
+# Ordered list of place types tried when detecting "I am at X"
+_HERE_TYPE_ORDER = [
+    ("lodging",            "hotel"),
+    ("restaurant",         "restaurant"),
+    ("cafe",               "café"),
+    ("tourist_attraction", "attraction"),
+    ("museum",             "museum"),
+    ("shopping_mall",      "shopping mall"),
+    ("bar",                "bar"),
+    ("spa",                "spa"),
+    ("park",               "park"),
+    ("beach",              "beach"),
+    ("hospital",           "hospital"),
+]
+
+_HERE_RADIUS = 100  # metres — tight enough to mean "physically at this venue"
+
+
+def fetch_venue_here(lat: float, lng: float) -> Optional[dict]:
+    """
+    Identify the specific venue the user is physically at by searching a
+    very small radius (100 m) around the given coordinates.
+
+    Returns {"name": str, "type": str} or None when no named venue is found.
+    The "type" is a human-readable label (e.g. "hotel", "restaurant").
+    """
+    if not GOOGLE_MAP_BACKEND_KEY:
+        return None
+
+    try:
+        resp = requests.get(
+            _BASE,
+            params={
+                "location": f"{lat},{lng}",
+                "radius": _HERE_RADIUS,
+                "key": GOOGLE_MAP_BACKEND_KEY,
+            },
+            timeout=8,
+        )
+        results = resp.json().get("results", [])
+    except Exception as exc:
+        logger.warning("fetch_venue_here failed: %s", exc)
+        return None
+
+    if not results:
+        return None
+
+    type_map = {pt: label for pt, label in _HERE_TYPE_ORDER}
+
+    for result in results:
+        types = result.get("types", [])
+        name = result.get("name", "")
+        if not name:
+            continue
+        # Skip generic road / route results
+        if any(skip in types for skip in ("route", "street_address", "premise")):
+            continue
+        # Find the best matching human-readable type label
+        type_label: Optional[str] = None
+        for pt, label in _HERE_TYPE_ORDER:
+            if pt in types:
+                type_label = label
+                break
+        return {"name": name, "type": type_label}
+
+    return None
+
+
 def fetch_nearby_places(
     lat: float,
     lng: float,

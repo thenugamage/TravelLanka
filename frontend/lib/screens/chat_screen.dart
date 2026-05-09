@@ -589,23 +589,49 @@ class _ChatScreenState extends State<ChatScreen>
   Future<void> _injectLocation() async {
     if (_isInjectingLocation) return;
     setState(() => _isInjectingLocation = true);
+
     final loc = await LocationService.instance.getCurrentLocation();
     if (!mounted) return;
-    setState(() => _isInjectingLocation = false);
-    if (loc.hasLocation) {
-      final existing = _inputController.text.trim();
-      final prefix = loc.chatContext;
-      _inputController.text =
-          existing.isEmpty ? '$prefix ' : '$prefix $existing';
-      _inputController.selection = TextSelection.fromPosition(
-          TextPosition(offset: _inputController.text.length));
-    } else {
+
+    if (!loc.hasLocation) {
+      setState(() => _isInjectingLocation = false);
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(
         content: Text(loc.error ?? 'Could not get location.'),
         backgroundColor: Colors.redAccent,
         behavior: SnackBarBehavior.floating,
       ));
+      return;
     }
+
+    // Try to identify the specific venue the user is physically at.
+    // Falls back to the generic "near <city>" context on any error.
+    String locationText;
+    try {
+      final venue = await ApiService.getVenueHere(
+        lat: loc.position!.latitude,
+        lng: loc.position!.longitude,
+      );
+      if (venue != null) {
+        final name = venue['name'] as String;
+        final type = venue['type'] as String?;
+        locationText = type != null
+            ? 'I am currently at $name (a $type) near ${loc.nearestPlace ?? "my location"}'
+            : 'I am currently at $name';
+      } else {
+        locationText = loc.chatContext;
+      }
+    } catch (_) {
+      locationText = loc.chatContext;
+    }
+
+    if (!mounted) return;
+    setState(() => _isInjectingLocation = false);
+
+    final existing = _inputController.text.trim();
+    _inputController.text =
+        existing.isEmpty ? '$locationText ' : '$locationText $existing';
+    _inputController.selection = TextSelection.fromPosition(
+        TextPosition(offset: _inputController.text.length));
   }
 
   // ── Input bar ─────────────────────────────────────────────────────────────

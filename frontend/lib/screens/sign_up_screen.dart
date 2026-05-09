@@ -1,10 +1,9 @@
 import 'dart:ui';
+import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../services/auth_service.dart';
-import '../services/api_service.dart';
-import 'sign_in_screen.dart';
+import 'email_verification_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -14,14 +13,13 @@ class SignUpScreen extends StatefulWidget {
 }
 
 class _SignUpScreenState extends State<SignUpScreen> {
-  final _usernameController = TextEditingController();
-  final _emailController = TextEditingController();
-  final _passwordController = TextEditingController();
+  final _usernameController        = TextEditingController();
+  final _emailController           = TextEditingController();
+  final _passwordController        = TextEditingController();
   final _confirmPasswordController = TextEditingController();
-  final _phoneController = TextEditingController();
   bool _obscurePassword = true;
-  bool _obscureConfirm = true;
-  bool _isLoading = false;
+  bool _obscureConfirm  = true;
+  bool _isLoading       = false;
 
   @override
   void dispose() {
@@ -29,18 +27,17 @@ class _SignUpScreenState extends State<SignUpScreen> {
     _emailController.dispose();
     _passwordController.dispose();
     _confirmPasswordController.dispose();
-    _phoneController.dispose();
     super.dispose();
   }
 
   Future<void> _handleSignUp() async {
     final username = _usernameController.text.trim();
-    final email = _emailController.text.trim();
+    final email    = _emailController.text.trim();
     final password = _passwordController.text;
-    final confirm = _confirmPasswordController.text;
-    final phone = _phoneController.text.trim();
+    final confirm  = _confirmPasswordController.text;
 
-    if (username.isEmpty || email.isEmpty || password.isEmpty || confirm.isEmpty || phone.isEmpty) {
+    if (username.isEmpty || email.isEmpty ||
+        password.isEmpty || confirm.isEmpty) {
       _showError('Please fill in all fields.');
       return;
     }
@@ -48,7 +45,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
       _showError('Username must be at least 2 characters.');
       return;
     }
-    if (!email.contains('@') || !email.contains('.')) {
+    if (!RegExp(r'^[\w.+-]+@[\w-]+\.[a-zA-Z]{2,}$').hasMatch(email)) {
       _showError('Please enter a valid email address.');
       return;
     }
@@ -63,32 +60,77 @@ class _SignUpScreenState extends State<SignUpScreen> {
 
     setState(() => _isLoading = true);
     try {
-      await AuthService.register(
-        email: email,
-        password: password,
-        fullName: username,
-      );
+      await AuthService.registerWithFirebase(email: email, password: password);
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Account created! Please sign in.'),
-          backgroundColor: Color(0xFF40C9A2),
-          behavior: SnackBarBehavior.floating,
-        ),
-      );
-      Navigator.pushReplacement(
-        context,
-        MaterialPageRoute(builder: (_) => const SignInScreen()),
-      );
-    } on ApiException catch (e) {
+      _goToVerification(email, password, username);
+    } on FirebaseAuthException catch (e) {
       if (!mounted) return;
-      _showError(e.message);
+      if (e.code == 'email-already-in-use') {
+        // Firebase may have a leftover user from an incomplete previous attempt.
+        // Try signing in with the same credentials so we can reuse it.
+        await _recoverExistingAccount(email, password, username);
+      } else {
+        _showError(_friendlyFirebaseError(e));
+      }
     } catch (_) {
       if (!mounted) return;
-      _showError('Connection error. Is the server running?');
+      _showError('Something went wrong. Please try again.');
     } finally {
       if (mounted) setState(() => _isLoading = false);
     }
+  }
+
+  void _goToVerification(String email, String password, String username) {
+    Navigator.pushReplacement(
+      context,
+      MaterialPageRoute(
+        builder: (_) => EmailVerificationScreen(
+          email: email,
+          password: password,
+          fullName: username,
+        ),
+      ),
+    );
+  }
+
+  // When Firebase says email-already-in-use, the previous Firebase user was
+  // not cleaned up (e.g. user pressed Back on verification screen and delete
+  // failed). Sign in with the same credentials to recover the session, then
+  // continue to the verification screen as normal.
+  Future<void> _recoverExistingAccount(
+      String email, String password, String username) async {
+    try {
+      final cred = await FirebaseAuth.instance
+          .signInWithEmailAndPassword(email: email, password: password);
+      // Resend the verification email — the previous one may have expired or
+      // was never received (e.g. the user never got the first email).
+      if (!(cred.user?.emailVerified ?? false)) {
+        await cred.user?.sendEmailVerification();
+      }
+      if (!mounted) return;
+      _goToVerification(email, password, username);
+    } on FirebaseAuthException catch (fe) {
+      if (!mounted) return;
+      if (fe.code == 'wrong-password' || fe.code == 'invalid-credential') {
+        _showError('An account with this email already exists. Try signing in.');
+      } else {
+        _showError(_friendlyFirebaseError(fe));
+      }
+    } catch (_) {
+      if (!mounted) return;
+      _showError('An account with this email already exists. Try signing in.');
+    }
+  }
+
+  String _friendlyFirebaseError(FirebaseAuthException e) {
+    return switch (e.code) {
+      'email-already-in-use'   =>
+        'An account with this email already exists. Try signing in.',
+      'weak-password'          => 'Password is too weak. Use at least 8 characters.',
+      'invalid-email'          => 'Please enter a valid email address.',
+      'network-request-failed' => 'No internet connection. Please try again.',
+      _                        => e.message ?? 'Registration failed. Please try again.',
+    };
   }
 
   void _showError(String msg) {
@@ -189,10 +231,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
                 onToggle: () =>
                     setState(() => _obscureConfirm = !_obscureConfirm),
               ),
-              const SizedBox(height: 20),
-              _buildFieldLabel('Phone Number'),
-              const SizedBox(height: 10),
-              _buildGlassPhoneField(),
               const SizedBox(height: 30),
               _buildSignUpButton(),
             ],
@@ -232,7 +270,8 @@ class _SignUpScreenState extends State<SignUpScreen> {
         borderRadius: BorderRadius.circular(30),
         borderSide: const BorderSide(color: Color(0xFF40C9A2), width: 1.2),
       ),
-      contentPadding: const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
+      contentPadding:
+          const EdgeInsets.symmetric(horizontal: 22, vertical: 16),
     );
   }
 
@@ -277,82 +316,6 @@ class _SignUpScreenState extends State<SignUpScreen> {
               ),
               onPressed: onToggle,
             ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildGlassPhoneField() {
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(30),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-        child: Container(
-          height: 54,
-          decoration: BoxDecoration(
-            color: const Color(0xFF40C9A2).withValues(alpha: 0.26),
-            borderRadius: BorderRadius.circular(30),
-          ),
-          child: Row(
-            children: [
-              const SizedBox(width: 14),
-              GestureDetector(
-                onTap: () {},
-                child: Container(
-                  width: 32,
-                  height: 32,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    border: Border.all(
-                      color: const Color(0xFF40C9A2).withValues(alpha: 0.6),
-                    ),
-                  ),
-                  child: ClipOval(
-                    child: SvgPicture.asset(
-                      'assets/images/sl_flag.svg',
-                      fit: BoxFit.cover,
-                    ),
-                  ),
-                ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.keyboard_arrow_down,
-                  color: Color(0xFF40C9A2), size: 18),
-              const SizedBox(width: 8),
-              const Text(
-                '+94',
-                style: TextStyle(
-                  color: Color(0xFFFDFFFC),
-                  fontSize: 15,
-                  fontWeight: FontWeight.w600,
-                ),
-              ),
-              const SizedBox(width: 10),
-              Container(
-                width: 1,
-                height: 22,
-                color: const Color(0xFF40C9A2).withValues(alpha: 0.5),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: TextField(
-                  controller: _phoneController,
-                  keyboardType: TextInputType.phone,
-                  style:
-                      const TextStyle(color: Color(0xFFFDFFFC), fontSize: 15),
-                  decoration: const InputDecoration(
-                    border: InputBorder.none,
-                    hintText: '771929396',
-                    hintStyle:
-                        TextStyle(color: Color(0xFFCCCCCC), fontSize: 14),
-                    isDense: true,
-                    contentPadding: EdgeInsets.zero,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 16),
-            ],
           ),
         ),
       ),
@@ -420,8 +383,7 @@ class _SignUpScreenState extends State<SignUpScreen> {
         child: BackdropFilter(
           filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
           child: Container(
-            padding:
-                const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
+            padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
             decoration: BoxDecoration(
               color: const Color(0xFF141115).withValues(alpha: 0.75),
               borderRadius: BorderRadius.circular(30),
