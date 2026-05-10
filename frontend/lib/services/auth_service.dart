@@ -10,7 +10,12 @@ class AuthService {
   static const _kEmail = 'user_email';
   static const _kName  = 'user_name';
 
-  static final _googleSignIn = GoogleSignIn();
+  // The web client ID (client_type: 3) from google-services.json.
+  // Required on Android to obtain an id_token for backend verification.
+  static final _googleSignIn = GoogleSignIn(
+    serverClientId:
+        '799543365833-q29ir9813p5oi18gfr91us4vi27ashmv.apps.googleusercontent.com',
+  );
 
   // ── Token persistence ─────────────────────────────────────────────────────
 

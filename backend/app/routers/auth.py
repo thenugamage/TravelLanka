@@ -277,18 +277,36 @@ class GoogleTokenRequest(BaseModel):
     summary="Sign in or register with a Google ID token",
 )
 async def google_login(payload: GoogleTokenRequest, db: Session = Depends(get_db)):
-    # Verify the ID token with Google's public endpoint
-    async with httpx.AsyncClient() as client:
-        r = await client.get(
-            "https://oauth2.googleapis.com/tokeninfo",
-            params={"id_token": payload.id_token},
-            timeout=10.0,
+    if not payload.id_token:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="No ID token provided.",
+        )
+
+    # Verify the ID token with Google's tokeninfo endpoint.
+    # Wrap in explicit exception handling so that any network / SSL error
+    # returns a proper HTTP response instead of crashing uvicorn.
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            r = await client.get(
+                "https://oauth2.googleapis.com/tokeninfo",
+                params={"id_token": payload.id_token},
+            )
+    except httpx.TimeoutException:
+        raise HTTPException(
+            status_code=status.HTTP_504_GATEWAY_TIMEOUT,
+            detail="Google token verification timed out. Please try again.",
+        )
+    except httpx.RequestError as exc:
+        raise HTTPException(
+            status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+            detail=f"Could not reach Google to verify your sign-in. Please try again. ({type(exc).__name__})",
         )
 
     if r.status_code != 200:
         raise HTTPException(
             status_code=status.HTTP_401_UNAUTHORIZED,
-            detail="Invalid Google token. Please try again.",
+            detail="Invalid or expired Google token. Please sign in again.",
         )
 
     info = r.json()

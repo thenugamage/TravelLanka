@@ -33,7 +33,16 @@ class _Message {
 // ── Screen ────────────────────────────────────────────────────────────────────
 
 class ChatScreen extends StatefulWidget {
-  const ChatScreen({super.key});
+  final Map<String, dynamic>? initialItinerary;
+  final Map<String, dynamic>? initialUserProfile;
+  final String? initialWelcomeMessage;
+
+  const ChatScreen({
+    super.key,
+    this.initialItinerary,
+    this.initialUserProfile,
+    this.initialWelcomeMessage,
+  });
 
   @override
   State<ChatScreen> createState() => _ChatScreenState();
@@ -60,7 +69,13 @@ class _ChatScreenState extends State<ChatScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    _loadUserAndGreet();
+    if (widget.initialItinerary != null) {
+      _currentItinerary = widget.initialItinerary;
+      _userProfile = widget.initialUserProfile;
+      _loadUserAndGreetWithItinerary();
+    } else {
+      _loadUserAndGreet();
+    }
   }
 
   Future<void> _loadUserAndGreet() async {
@@ -70,10 +85,22 @@ class _ChatScreenState extends State<ChatScreen>
       setState(() => _userName = firstName);
       _addBotMessage(
         "Hi $_userName! I'm your AI Travel Planner for Sri Lanka.\n\n"
-        "Tell me about your trip — where are you starting from, how many days, "
-        "your budget (in LKR), and what kind of activities you enjoy.\n\n"
-        "Also let me know: are you already at your starting location, "
-        "or will you be travelling there first?",
+        "Are you visiting Sri Lanka as a tourist, or are you a local planning a trip within Sri Lanka?",
+      );
+    }
+  }
+
+  Future<void> _loadUserAndGreetWithItinerary() async {
+    final name = await AuthService.getUserName();
+    final firstName = name.split(' ').first;
+    if (mounted) {
+      setState(() => _userName = firstName);
+      _addBotMessage(
+        widget.initialWelcomeMessage ??
+            "Hi $_userName! 🎉 I've generated your personalized Sri Lanka itinerary.\n\n"
+            "Feel free to ask me to customize anything — change destinations, adjust budget, "
+            "modify hotels, or add activities!",
+        itinerary: _currentItinerary,
       );
     }
   }
@@ -375,9 +402,8 @@ class _ChatScreenState extends State<ChatScreen>
                 _userProfile = null;
               });
               _addBotMessage(
-                "Fresh start, $_userName! Tell me about your ideal Sri Lanka trip — "
-                "where you're starting from, duration, budget (LKR), and interests. "
-                "Are you already at your starting location?",
+                "Fresh start, $_userName! Are you visiting Sri Lanka as a tourist, "
+                "or are you a local planning a trip within Sri Lanka?",
               );
             },
             child: const Text('Reset',
@@ -525,25 +551,58 @@ class _ChatScreenState extends State<ChatScreen>
         'Include return journey',
       ];
     }
-    if (_messages.length <= 2) {
+
+    final lastBotText = _messages
+        .lastWhere((m) => m.role == _Role.bot,
+            orElse: () => const _Message(role: _Role.bot, text: ''))
+        .text
+        .toLowerCase();
+
+    if (lastBotText.contains('tourist') ||
+        lastBotText.contains('local') ||
+        lastBotText.contains('visiting')) {
+      return ['I am a tourist visiting Sri Lanka', 'I am a local traveller'];
+    }
+    if (lastBotText.contains('starting') ||
+        lastBotText.contains('from') ||
+        lastBotText.contains('where') && lastBotText.contains('location')) {
+      return ['Colombo', 'Kandy', 'Galle', 'Negombo', 'Jaffna', 'Ella'];
+    }
+    if (lastBotText.contains('budget')) {
       return [
-        '3 days in Kandy & Ella',
-        '5 days beach trip',
-        'Week-long cultural tour',
-        'Budget backpacker trip',
-        'I am already at my starting location',
+        'Around LKR 20,000',
+        'Around LKR 50,000',
+        'Around LKR 100,000',
+        'Around LKR 200,000',
       ];
     }
-    return [
-      'Colombo',
-      'Kandy',
-      'Ella',
-      'Galle',
-      'Mirissa',
-      'Sigiriya',
-      'Yes, I\'m already there',
-      'No, I need to travel there first',
-    ];
+    if (lastBotText.contains('day') ||
+        lastBotText.contains('long') ||
+        lastBotText.contains('duration')) {
+      return ['3 days', '5 days', '7 days', '10 days', '2 weeks'];
+    }
+    if (lastBotText.contains('interest') ||
+        lastBotText.contains('activ') ||
+        lastBotText.contains('enjoy')) {
+      return [
+        'Beaches & surfing',
+        'Wildlife & nature',
+        'History & culture',
+        'Adventure sports',
+        'Food & city life',
+      ];
+    }
+    if (lastBotText.contains('hotel') ||
+        lastBotText.contains('accommodation') ||
+        lastBotText.contains('stay')) {
+      return ['Budget guesthouse', 'Mid-range hotel', 'Luxury resort'];
+    }
+    if (lastBotText.contains('group') || lastBotText.contains('travel') && lastBotText.contains('with')) {
+      return ['Just me', '2 people', 'Family of 4', 'Group of 6+'];
+    }
+
+    // Default early-conversation chips
+    return ['I am a tourist visiting Sri Lanka', 'I am a local traveller'];
   }
 
   Widget _buildSuggestionChips() {
@@ -661,13 +720,12 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildLocationButton() {
     return GestureDetector(
-      onTap: _injectLocation,
+      onTap: _isInjectingLocation ? null : _injectLocation,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        width: 42,
-        height: 42,
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
         decoration: BoxDecoration(
-          shape: BoxShape.circle,
+          borderRadius: BorderRadius.circular(20),
           color: _isInjectingLocation
               ? const Color(0xFF40C9A2).withValues(alpha: 0.08)
               : const Color(0xFF1A2035),
@@ -677,14 +735,29 @@ class _ChatScreenState extends State<ChatScreen>
                 : const Color(0xFF2176FF).withValues(alpha: 0.25),
           ),
         ),
-        child: _isInjectingLocation
-            ? const Padding(
-                padding: EdgeInsets.all(11),
-                child: CircularProgressIndicator(
-                    color: Color(0xFF40C9A2), strokeWidth: 2),
-              )
-            : const Icon(Icons.my_location,
-                color: Color(0xFF40C9A2), size: 18),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            _isInjectingLocation
+                ? const SizedBox(
+                    width: 14,
+                    height: 14,
+                    child: CircularProgressIndicator(
+                        color: Color(0xFF40C9A2), strokeWidth: 2),
+                  )
+                : const Icon(Icons.my_location,
+                    color: Color(0xFF40C9A2), size: 14),
+            const SizedBox(width: 5),
+            Text(
+              _isInjectingLocation ? 'Getting…' : 'My Location',
+              style: const TextStyle(
+                color: Color(0xFF40C9A2),
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
