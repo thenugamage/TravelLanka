@@ -249,6 +249,24 @@ def _select_hotel(
     )
 
 
+# Name substrings that indicate a business, not a visitable attraction.
+# Used as a safety net for rows already in the DB that pre-date the type blacklist.
+_ATTRACTION_NAME_BLOCKLIST = {
+    "travel agency", "travel agent", "tours & travels", "tour operator",
+    "real estate", "insurance", "bank", "atm",
+    "supermarket", "grocery", "pharmacy", "hospital", "clinic", "dispensary",
+    "car rental", "car hire", "vehicle rental",
+    "police station", "post office", "government office",
+    "funeral", "mortuary",
+    "laundry", "dry clean",
+}
+
+
+def _is_bad_attraction(name: str) -> bool:
+    n = name.lower()
+    return any(kw in n for kw in _ATTRACTION_NAME_BLOCKLIST)
+
+
 def _select_attractions(
     db: Session,
     dest_id: int,
@@ -260,6 +278,13 @@ def _select_attractions(
     atts = db.query(Attraction).filter(Attraction.destination_id == dest_id).all()
     if not atts:
         return []
+
+    # Drop permanently-closed places and obvious non-attractions still in the DB
+    atts = [
+        a for a in atts
+        if a.business_status != "CLOSED_PERMANENTLY"
+        and not _is_bad_attraction(a.name or "")
+    ]
 
     if used_ids:
         atts = [a for a in atts if a.id not in used_ids]
@@ -566,6 +591,7 @@ def recalculate_itinerary(
                 base=dest.name if dest else f"Destination {dest_id}",
                 base_lat=dest.lat if dest else None,
                 base_lng=dest.lng if dest else None,
+                photo_url=dest.photo_url if dest else None,
                 hotel=hotel,
                 morning=all_atts[:2],
                 afternoon=all_atts[2:4],

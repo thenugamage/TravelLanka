@@ -5,10 +5,12 @@ from app.core.db import get_db
 from app.models.destination import Destination
 from app.models.transport_edge import TransportEdge
 from app.schemas.transport_edge import TransportEdgeOut, TransportOption, TransportComparisonOut
+from app.services.google_maps import google_maps_service
 from app.services.transport_graph import _haversine_km
 from app.services.transport_pricing import (
     DISPLAY_NAME, ROAD_FACTOR,
     cost_estimate, duration_estimate,
+    cost_from_road_km, duration_from_road_km,
 )
 
 router = APIRouter(prefix="/transport-edges", tags=["transport-edges"])
@@ -96,6 +98,24 @@ def compare_transport(
 
     dist_km = _haversine_km(from_dest.lat, from_dest.lng, to_dest.lat, to_dest.lng)
 
+    # ── Get actual road distance via Directions API ────────────────────────────
+    road_km: float | None = None
+    try:
+        from_coord = f"{from_dest.lat},{from_dest.lng}"
+        to_coord = f"{to_dest.lat},{to_dest.lng}"
+        routes = google_maps_service.get_directions(from_coord, to_coord, mode="driving")
+        if routes:
+            road_km = round(routes[0]["legs"][0]["distance"]["value"] / 1000, 1)
+    except Exception as exc:
+        import logging
+        logging.getLogger(__name__).warning(
+            "Directions API unavailable for compare %s→%s, using haversine fallback: %s",
+            from_name, to_name, exc,
+        )
+
+    # Use actual road distance when available, else fall back to haversine estimate
+    effective_road_km = road_km if road_km is not None else dist_km * ROAD_FACTOR
+
     # Fetch all DB edges for this from → to pair
     db_edges = (
         db.query(TransportEdge)
@@ -111,8 +131,22 @@ def compare_transport(
     modes = ["bus", "train", "private", "ridehail"]
 
     # Tuk-tuk only practical for short hops (≤ 35 road km)
-    if dist_km * ROAD_FACTOR <= 35:
+    tuk_road_km: float | None = None
+    if effective_road_km <= 35:
         modes = ["tuk"] + modes
+        # Get TWO_WHEELER-specific road distance for accurate tuk-tuk pricing
+        if "tuk" not in db_by_mode:
+            try:
+                tuk_routes = google_maps_service.get_directions(from_coord, to_coord, mode="tuk")
+                if tuk_routes:
+                    tuk_road_km = round(
+                        tuk_routes[0]["legs"][0]["distance"]["value"] / 1000, 1
+                    )
+            except Exception as _tuk_exc:
+                import logging as _log
+                _log.getLogger(__name__).warning(
+                    "TWO_WHEELER routing failed for %s→%s: %s", from_name, to_name, _tuk_exc
+                )
 
     options: list[TransportOption] = []
     for mode in modes:
@@ -125,12 +159,22 @@ def compare_transport(
                 cost_lkr=float(e.cost_lkr),
                 is_db_route=True,
             ))
+        elif mode == "tuk":
+            # Use TWO_WHEELER road distance when available for tuk-tuk
+            km = tuk_road_km if tuk_road_km is not None else effective_road_km
+            options.append(TransportOption(
+                transport_type=mode,
+                display_name=DISPLAY_NAME.get(mode, mode.title()),
+                duration_hours=duration_from_road_km(mode, km),
+                cost_lkr=cost_from_road_km(mode, km),
+                is_db_route=False,
+            ))
         else:
             options.append(TransportOption(
                 transport_type=mode,
                 display_name=DISPLAY_NAME.get(mode, mode.title()),
-                duration_hours=duration_estimate(mode, dist_km),
-                cost_lkr=cost_estimate(mode, dist_km),
+                duration_hours=duration_from_road_km(mode, effective_road_km),
+                cost_lkr=cost_from_road_km(mode, effective_road_km),
                 is_db_route=False,
             ))
 
@@ -140,5 +184,6 @@ def compare_transport(
         from_name=from_name,
         to_name=to_name,
         distance_km=round(dist_km, 1),
+        road_distance_km=road_km,
         options=options,
     )

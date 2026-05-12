@@ -228,6 +228,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sDestination:    return _destinationRegions.isNotEmpty;
       case _sEndLocation:    return _endLocation.isNotEmpty;
       case _sInterests:      return _interests.isNotEmpty;
+      case _sBudget:         return _budgetLkr > 0;
       case _sAccommodation:  return _accommodationTypes.isNotEmpty;
       case _sVehicleDetails: return _vehicleType.isNotEmpty;
       case _sFood:           return _foodPrefs.isNotEmpty;
@@ -244,6 +245,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sDestination:    return 'Select at least one destination region.';
       case _sEndLocation:    return 'Please select where your trip will end.';
       case _sInterests:      return 'Select at least one interest.';
+      case _sBudget:         return 'Please enter a budget greater than zero.';
       case _sAccommodation:  return 'Select at least one accommodation type.';
       case _sVehicleDetails: return 'Please select a vehicle type to continue.';
       case _sFood:           return 'Select at least one food preference.';
@@ -891,7 +893,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               thumbShape: const RoundSliderThumbShape(enabledThumbRadius: 10),
             ),
             child: Slider(
-              value: displayDays.toDouble(),
+              value: displayDays.clamp(1, 30).toDouble(),
               min: 1, max: 30, divisions: 29,
               onChanged: (v) {
                 setState(() { _days = v.round(); _daysCtrl.text = '$_days'; });
@@ -1381,52 +1383,69 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _stepInterests() {
-    const opts = [
-      ('Beach',    '🏖️', Color(0xFF2176FF)),
-      ('Cultural', '🏛️', Color(0xFFE040FB)),
-      ('Wildlife', '🦅', Color(0xFF40C9A2)),
-      ('Adventure','🧗', Color(0xFFFF8C42)),
-      ('Food',     '🍜', Color(0xFFFFBE0B)),
-      ('History',  '🗿', Color(0xFFE040FB)),
-      ('Nature',   '🌿', Color(0xFF40C9A2)),
-      ('Waterfalls','💧',Color(0xFF33A1FD)),
-      ('Spiritual','🛕', Color(0xFFFFBE0B)),
-      ('City',     '🌆', Color(0xFF888888)),
+    // Groups: (label, emoji, color)
+    // Covers all DB attraction subcategories: beach, waterfall, temple/mosque/church,
+    // museum, wildlife, viewpoint, hiking, heritage, cultural, nature, landmark, art_gallery
+    const group1 = [
+      ('Beach',      '🏖️', Color(0xFF2176FF)),
+      ('Waterfalls', '💧', Color(0xFF33A1FD)),
+      ('Nature',     '🌿', Color(0xFF40C9A2)),
+      ('Wildlife',   '🦅', Color(0xFF40C9A2)),
+      ('Hiking',     '🥾', Color(0xFFFF8C42)),
+      ('Viewpoints', '🏔️', Color(0xFF33A1FD)),
     ];
+    const group2 = [
+      ('Cultural',   '🏛️', Color(0xFFE040FB)),
+      ('History',    '🗿', Color(0xFFE040FB)),
+      ('Spiritual',  '🛕', Color(0xFFFFBE0B)),
+      ('Museums',    '🏺', Color(0xFFE040FB)),
+      ('Adventure',  '🧗', Color(0xFFFF8C42)),
+      ('Food',       '🍜', Color(0xFFFFBE0B)),
+      ('City',       '🌆', Color(0xFF888888)),
+    ];
+
+    Widget interestGrid(List<(String, String, Color)> opts) => GridView.count(
+      shrinkWrap: true,
+      physics: const NeverScrollableScrollPhysics(),
+      crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 2.6,
+      children: opts.map((o) {
+        final sel = _interests.contains(o.$1);
+        return GestureDetector(
+          onTap: () => setState(() { sel ? _interests.remove(o.$1) : _interests.add(o.$1); }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 170),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+            decoration: BoxDecoration(
+              color: sel ? o.$3.withValues(alpha: 0.13) : const Color(0xFF1A2035),
+              borderRadius: BorderRadius.circular(14),
+              border: Border.all(color: sel ? o.$3 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
+              boxShadow: sel ? [BoxShadow(color: o.$3.withValues(alpha: 0.18), blurRadius: 8)] : [],
+            ),
+            child: Row(children: [
+              Text(o.$2, style: const TextStyle(fontSize: 18)),
+              const SizedBox(width: 7),
+              Expanded(child: Text(o.$1, style: TextStyle(
+                color: sel ? const Color(0xFFFDFFFC) : const Color(0xFF888888),
+                fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+              ))),
+              if (sel) Icon(Icons.check_circle_rounded, color: o.$3, size: 15),
+            ]),
+          ),
+        );
+      }).toList(),
+    );
+
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Select all that apply',
           style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
-      const SizedBox(height: 12),
-      GridView.count(
-        shrinkWrap: true,
-        physics: const NeverScrollableScrollPhysics(),
-        crossAxisCount: 2, crossAxisSpacing: 10, mainAxisSpacing: 10, childAspectRatio: 2.6,
-        children: opts.map((o) {
-          final sel = _interests.contains(o.$1);
-          return GestureDetector(
-            onTap: () => setState(() { sel ? _interests.remove(o.$1) : _interests.add(o.$1); }),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 170),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
-              decoration: BoxDecoration(
-                color: sel ? o.$3.withValues(alpha: 0.13) : const Color(0xFF1A2035),
-                borderRadius: BorderRadius.circular(14),
-                border: Border.all(color: sel ? o.$3 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
-                boxShadow: sel ? [BoxShadow(color: o.$3.withValues(alpha: 0.18), blurRadius: 8)] : [],
-              ),
-              child: Row(children: [
-                Text(o.$2, style: const TextStyle(fontSize: 18)),
-                const SizedBox(width: 7),
-                Expanded(child: Text(o.$1, style: TextStyle(
-                  color: sel ? const Color(0xFFFDFFFC) : const Color(0xFF888888),
-                  fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                ))),
-                if (sel) Icon(Icons.check_circle_rounded, color: o.$3, size: 15),
-              ]),
-            ),
-          );
-        }).toList(),
-      ),
+      const SizedBox(height: 10),
+      _sectionLabel('🌍 Nature & Outdoors'),
+      const SizedBox(height: 8),
+      interestGrid(group1),
+      const SizedBox(height: 14),
+      _sectionLabel('🏛️ Culture & People'),
+      const SizedBox(height: 8),
+      interestGrid(group2),
       const SizedBox(height: 24),
     ]);
   }
@@ -1489,16 +1508,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
 
   Widget _stepAccommodation() {
     const opts = [
-      ('Hotel',         '🏨', 'Comfortable rooms, good amenities',     Color(0xFF2176FF)),
-      ('Guesthouse',    '🏡', 'Local family-run, authentic stay',      Color(0xFF40C9A2)),
-      ('Resort',        '🏖️', 'Pool, beach access, full amenities',    Color(0xFFFFBE0B)),
-      ('Eco Lodge',     '🌿', 'Nature immersed, sustainable travel',   Color(0xFF40C9A2)),
-      ('Villa',         '🏠', 'Private, spacious, exclusive retreat',  Color(0xFFFFBE0B)),
-      ('Hostel',        '🛏️', 'Social, budget-friendly, shared',       Color(0xFF33A1FD)),
-      ('Boutique Hotel','🏰', 'Unique, design-led, intimate stays',    Color(0xFFE040FB)),
-      ('Cottage',       '🛖', 'Cozy, countryside feel',                Color(0xFFFF8C42)),
-      ('Camping',       '🏕️', 'Outdoor, adventure-style lodging',      Color(0xFF40C9A2)),
-      ('Apartment',     '🏢', 'Self-catering, home-like comfort',      Color(0xFF888888)),
+      ('Hotel',         '🏨', 'Comfortable rooms, good amenities',          Color(0xFF2176FF)),
+      ('Guesthouse',    '🏡', 'Local family-run, authentic stay',           Color(0xFF40C9A2)),
+      ('Resort',        '🏖️', 'Pool, beach access, full amenities',         Color(0xFFFFBE0B)),
+      ('Eco Lodge',     '🌿', 'Nature immersed, sustainable travel',        Color(0xFF40C9A2)),
+      ('Villa',         '🏠', 'Private, spacious, exclusive retreat',       Color(0xFFFFBE0B)),
+      ('Hostel',        '🛏️', 'Social, budget-friendly, shared',            Color(0xFF33A1FD)),
+      ('Boutique Hotel','🏰', 'Unique, design-led, intimate stays',         Color(0xFFE040FB)),
+      ('Homestay',      '🏘️', 'Live with locals, cultural experience',      Color(0xFF40C9A2)),
+      ('Cottage',       '🛖', 'Cozy, countryside feel',                     Color(0xFFFF8C42)),
+      ('Bungalow',      '🏚️', 'Standalone house with private garden',       Color(0xFFFF8C42)),
+      ('Camping',       '🏕️', 'Outdoor, adventure-style lodging',           Color(0xFF40C9A2)),
+      ('Apartment',     '🏢', 'Self-catering, home-like comfort',           Color(0xFF888888)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       const Text('Select all types you\'d consider',
@@ -1759,59 +1780,125 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _stepFood() {
-    const opts = [
-      // Sri Lankan
-      ('Rice & Curry',   '🍛', Color(0xFFFF8C42)),
-      ('Hoppers',        '🥞', Color(0xFFFF8C42)),
-      ('Kottu',          '🥣', Color(0xFFFF8C42)),
-      ('String Hoppers', '🍝', Color(0xFFFF8C42)),
-      ('Local Authentic','🫕', Color(0xFFFFBE0B)),
-      // Dietary
-      ('Vegan',          '🌱', Color(0xFF40C9A2)),
-      ('Vegetarian',     '🥗', Color(0xFF40C9A2)),
-      ('Halal',          '🕌', Color(0xFF40C9A2)),
-      ('Healthy Food',   '💪', Color(0xFF40C9A2)),
-      // Experience
-      ('Seafood',        '🦞', Color(0xFF33A1FD)),
-      ('Street Food',    '🏪', Color(0xFFFFBE0B)),
-      ('Fine Dining',    '🍽️', Color(0xFFE040FB)),
-      ('Cafes & Coffee', '☕', Color(0xFF888888)),
-      ('Desserts',       '🍰', Color(0xFFE040FB)),
-      // More
-      ('Spicy Food',     '🌶️', Color(0xFFFF8C42)),
-      ('International',  '🌍', Color(0xFF2176FF)),
-      ('BBQ & Grill',    '🍖', Color(0xFFFF8C42)),
-    ];
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Select all that interest you (optional)',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
-      const SizedBox(height: 14),
-      Wrap(
-        spacing: 8, runSpacing: 8,
-        children: opts.map((o) {
-          final sel = _foodPrefs.contains(o.$1);
-          return GestureDetector(
-            onTap: () => setState(() { sel ? _foodPrefs.remove(o.$1) : _foodPrefs.add(o.$1); }),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 170),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
-              decoration: BoxDecoration(
-                color: sel ? o.$3.withValues(alpha: 0.12) : const Color(0xFF1A2035),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: sel ? o.$3 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
+    // Reusable chip builder for a group of options
+    Widget chips(List<(String, String, Color)> opts) => Wrap(
+      spacing: 8, runSpacing: 8,
+      children: opts.map((o) {
+        final sel = _foodPrefs.contains(o.$1);
+        return GestureDetector(
+          onTap: () => setState(() {
+            sel ? _foodPrefs.remove(o.$1) : _foodPrefs.add(o.$1);
+          }),
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 170),
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+            decoration: BoxDecoration(
+              color: sel ? o.$3.withValues(alpha: 0.12) : const Color(0xFF1A2035),
+              borderRadius: BorderRadius.circular(20),
+              border: Border.all(
+                color: sel ? o.$3 : const Color(0xFF252D40),
+                width: sel ? 1.5 : 1,
               ),
-              child: Row(mainAxisSize: MainAxisSize.min, children: [
-                Text(o.$2, style: const TextStyle(fontSize: 16)),
-                const SizedBox(width: 6),
-                Text(o.$1, style: TextStyle(
-                  color: sel ? o.$3 : const Color(0xFF888888),
-                  fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
-                )),
-              ]),
             ),
-          );
-        }).toList(),
+            child: Row(mainAxisSize: MainAxisSize.min, children: [
+              Text(o.$2, style: const TextStyle(fontSize: 16)),
+              const SizedBox(width: 6),
+              Text(o.$1, style: TextStyle(
+                color: sel ? o.$3 : const Color(0xFF888888),
+                fontSize: 12,
+                fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+              )),
+            ]),
+          ),
+        );
+      }).toList(),
+    );
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text(
+        'Select everything that interests you',
+        style: TextStyle(color: Color(0xFF777777), fontSize: 12),
       ),
+      const SizedBox(height: 10),
+      // DB note — shows the user the data they'll benefit from
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFFFFBE0B).withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFFFFBE0B).withValues(alpha: 0.28)),
+        ),
+        child: Row(children: [
+          const Icon(Icons.restaurant_outlined, color: Color(0xFFFFBE0B), size: 14),
+          const SizedBox(width: 8),
+          const Expanded(child: Text(
+            'Over 1,200 restaurants, cafés, bakeries & bars across Sri Lanka are in our database — nearby options will appear on your Nearby screen.',
+            style: TextStyle(color: Color(0xFFAA9940), fontSize: 11, height: 1.4),
+          )),
+        ]),
+      ),
+      const SizedBox(height: 14),
+
+      // ── Sri Lankan Cuisine ─────────────────────────────────────────────────
+      _sectionLabel('🇱🇰 Sri Lankan Cuisine'),
+      chips(const [
+        ('Traditional Sri Lankan', '🍛', Color(0xFFFF8C42)),
+        ('Local Cuisine',          '🫕', Color(0xFFFF8C42)),
+        ('Street Food',            '🏪', Color(0xFFFFBE0B)),
+      ]),
+
+      const SizedBox(height: 16),
+
+      // ── Dietary Preferences ────────────────────────────────────────────────
+      _sectionLabel('🌿 Dietary'),
+      chips(const [
+        ('Vegan',        '🌱', Color(0xFF40C9A2)),
+        ('Vegetarian',   '🥗', Color(0xFF40C9A2)),
+        ('Halal',        '🕌', Color(0xFF40C9A2)),
+        ('Healthy Meals','💪', Color(0xFF40C9A2)),
+        ('Organic Food', '🌿', Color(0xFF40C9A2)),
+      ]),
+
+      const SizedBox(height: 16),
+
+      // ── Dining Style ──────────────────────────────────────────────────────
+      _sectionLabel('🍽️ Dining Style'),
+      chips(const [
+        ('Seafood',          '🦞', Color(0xFF33A1FD)),
+        ('Fine Dining',      '🍽️', Color(0xFF33A1FD)),
+        ('Cafés',            '☕', Color(0xFF888888)),
+        ('Bakery',           '🥐', Color(0xFFFFBE0B)),
+        ('Fast Food',        '🍔', Color(0xFFFFBE0B)),
+        ('Bars & Drinks',    '🍺', Color(0xFF888888)),
+        ('Buffet Dining',    '🍴', Color(0xFF33A1FD)),
+        ('Luxury Dining',    '👑', Color(0xFFE040FB)),
+      ]),
+
+      const SizedBox(height: 16),
+
+      // ── Flavors & Specialties ──────────────────────────────────────────────
+      _sectionLabel('🌶️ Flavors & Specialties'),
+      chips(const [
+        ('Spicy Food',           '🌶️', Color(0xFFFF8C42)),
+        ('BBQ & Grilled',        '🍖', Color(0xFFFF8C42)),
+        ('Desserts & Sweets',    '🍰', Color(0xFFE040FB)),
+        ('International Cuisine','🌍', Color(0xFF2176FF)),
+        ('Fusion Cuisine',       '🍱', Color(0xFFE040FB)),
+      ]),
+
+      const SizedBox(height: 16),
+
+      // ── Setting & Ambiance ─────────────────────────────────────────────────
+      _sectionLabel('🌊 Setting & Ambiance'),
+      chips(const [
+        ('Beachside Dining',       '🏖️', Color(0xFF33A1FD)),
+        ('Mountain View Dining',   '🏔️', Color(0xFF40C9A2)),
+        ('Night Food Spots',       '🌙', Color(0xFF2176FF)),
+        ('Romantic Dining',        '🕯️', Color(0xFFE040FB)),
+        ('Family-Friendly Dining', '👨‍👩‍👧', Color(0xFFFFBE0B)),
+        ('Adventure Food',         '🎒', Color(0xFFFF8C42)),
+      ]),
+
       const SizedBox(height: 24),
     ]);
   }
@@ -1821,35 +1908,87 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
   // ═══════════════════════════════════════════════════════════════════════════
 
   Widget _stepPlaceType() {
-    return Column(children: [
-      const Padding(
-        padding: EdgeInsets.only(bottom: 12),
-        child: Text(
-          'You can select both — we\'ll mix them into your itinerary',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12),
-          textAlign: TextAlign.center,
+    // Attraction subcategory chips — map directly to DB `subcategory` values
+    // (711 attractions + 554 parks collected across Sri Lanka)
+    const attractionTypes = [
+      ('Beaches',          '🏖️', 'beach',      Color(0xFF2176FF)),
+      ('Waterfalls',       '💧', 'waterfall',  Color(0xFF33A1FD)),
+      ('Temples & Shrines','🛕', 'temple',     Color(0xFFFFBE0B)),
+      ('Wildlife & Safari','🐘', 'wildlife',   Color(0xFF40C9A2)),
+      ('Viewpoints',       '🏔️', 'viewpoint',  Color(0xFF33A1FD)),
+      ('Hiking Trails',    '🥾', 'hiking',     Color(0xFFFF8C42)),
+      ('Heritage & Ruins', '🏛️', 'heritage',   Color(0xFFE040FB)),
+      ('Museums',          '🏺', 'museum',     Color(0xFFE040FB)),
+      ('Nature & Gardens', '🌿', 'nature',     Color(0xFF40C9A2)),
+      ('Hidden Gems',      '💎', 'hidden_gem', Color(0xFFE040FB)),
+      ('Landmarks',        '📍', 'landmark',   Color(0xFF888888)),
+      ('Art & Galleries',  '🎨', 'art_gallery',Color(0xFFE040FB)),
+    ];
+
+    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+      const Text(
+        'Choose the attraction types you\'d like in your itinerary. Select all that apply.',
+        style: TextStyle(color: Color(0xFF777777), fontSize: 12),
+      ),
+      const SizedBox(height: 10),
+      // DB context note
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+        decoration: BoxDecoration(
+          color: const Color(0xFF2176FF).withValues(alpha: 0.07),
+          borderRadius: BorderRadius.circular(10),
+          border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.25)),
         ),
+        child: Row(children: [
+          const Icon(Icons.place_outlined, color: Color(0xFF33A1FD), size: 14),
+          const SizedBox(width: 8),
+          const Expanded(child: Text(
+            '711 attractions & 554 parks collected across Sri Lanka — your picks will appear on your Nearby screen too.',
+            style: TextStyle(color: Color(0xFF6688AA), fontSize: 11, height: 1.4),
+          )),
+        ]),
       ),
-      _placeTypeTile(
-        key: 'hidden',
-        emoji: '💎',
-        title: 'Hidden Gems',
-        subtitle: 'Off-beaten-path places locals love',
-        accentColor: const Color(0xFFE040FB),
-        bgGradient: const [Color(0xFF1C0A2E), Color(0xFF0E0618)],
+      const SizedBox(height: 16),
+      Wrap(
+        spacing: 9, runSpacing: 9,
+        children: attractionTypes.map((o) {
+          final sel = _placeTypes.contains(o.$3);
+          return GestureDetector(
+            onTap: () => setState(() {
+              sel ? _placeTypes.remove(o.$3) : _placeTypes.add(o.$3);
+            }),
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 170),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+              decoration: BoxDecoration(
+                color: sel ? o.$4.withValues(alpha: 0.13) : const Color(0xFF1A2035),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(
+                  color: sel ? o.$4 : const Color(0xFF252D40),
+                  width: sel ? 1.5 : 1,
+                ),
+                boxShadow: sel
+                    ? [BoxShadow(color: o.$4.withValues(alpha: 0.18), blurRadius: 8)]
+                    : [],
+              ),
+              child: Row(mainAxisSize: MainAxisSize.min, children: [
+                Text(o.$2, style: const TextStyle(fontSize: 16)),
+                const SizedBox(width: 7),
+                Text(o.$1, style: TextStyle(
+                  color: sel ? const Color(0xFFFDFFFC) : const Color(0xFF888888),
+                  fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                )),
+                if (sel) ...[
+                  const SizedBox(width: 5),
+                  Icon(Icons.check_circle_rounded, color: o.$4, size: 14),
+                ],
+              ]),
+            ),
+          );
+        }).toList(),
       ),
-      const SizedBox(height: 12),
-      _placeTypeTile(
-        key: 'popular',
-        emoji: '📸',
-        title: 'Popular Attractions',
-        subtitle: 'Famous must-see highlights',
-        accentColor: const Color(0xFF2176FF),
-        bgGradient: const [Color(0xFF1A2A5E), Color(0xFF0D1433)],
-      ),
-      // Both selected note
-      if (_placeTypes.length == 2) ...[
-        const SizedBox(height: 12),
+      if (_placeTypes.length >= 3) ...[
+        const SizedBox(height: 14),
         Container(
           padding: const EdgeInsets.all(12),
           decoration: BoxDecoration(
@@ -1857,60 +1996,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             borderRadius: BorderRadius.circular(12),
             border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.28)),
           ),
-          child: const Row(children: [
-            Icon(Icons.auto_awesome, color: Color(0xFF40C9A2), size: 14),
-            SizedBox(width: 8),
+          child: Row(children: [
+            const Icon(Icons.auto_awesome, color: Color(0xFF40C9A2), size: 14),
+            const SizedBox(width: 8),
             Expanded(child: Text(
-              'Great choice! Your itinerary will blend iconic spots with hidden local favourites.',
-              style: TextStyle(color: Color(0xFF40C9A2), fontSize: 11, height: 1.4),
+              '${_placeTypes.length} attraction types selected — your itinerary will be rich and varied.',
+              style: const TextStyle(color: Color(0xFF40C9A2), fontSize: 11, height: 1.4),
             )),
           ]),
         ),
       ],
       const SizedBox(height: 24),
     ]);
-  }
-
-  Widget _placeTypeTile({
-    required String key,
-    required String emoji,
-    required String title,
-    required String subtitle,
-    required Color accentColor,
-    required List<Color> bgGradient,
-  }) {
-    final sel = _placeTypes.contains(key);
-    return GestureDetector(
-      onTap: () => setState(() { sel ? _placeTypes.remove(key) : _placeTypes.add(key); }),
-      child: AnimatedContainer(
-        duration: const Duration(milliseconds: 220),
-        width: double.infinity,
-        padding: const EdgeInsets.all(20),
-        decoration: BoxDecoration(
-          gradient: sel ? LinearGradient(colors: bgGradient, begin: Alignment.topLeft, end: Alignment.bottomRight) : null,
-          color: sel ? null : const Color(0xFF1A2035),
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: sel ? accentColor : const Color(0xFF252D40), width: sel ? 1.5 : 1),
-          boxShadow: sel ? [BoxShadow(color: accentColor.withValues(alpha: 0.22), blurRadius: 18, offset: const Offset(0, 5))] : [],
-        ),
-        child: Row(children: [
-          Text(emoji, style: const TextStyle(fontSize: 34)),
-          const SizedBox(width: 16),
-          Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-            Text(title, style: TextStyle(
-              color: sel ? const Color(0xFFFDFFFC) : const Color(0xFFCCCCCC),
-              fontSize: 15, fontWeight: FontWeight.w700,
-            )),
-            const SizedBox(height: 4),
-            Text(subtitle, style: TextStyle(
-              color: sel ? const Color(0xFFCCCCCC).withValues(alpha: 0.75) : const Color(0xFF555555),
-              fontSize: 12,
-            )),
-          ])),
-          _checkCircle(sel, accentColor),
-        ]),
-      ),
-    );
   }
 
   // ═══════════════════════════════════════════════════════════════════════════

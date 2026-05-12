@@ -11,7 +11,7 @@ import 'package:travel_lanka_app/main.dart';
 
 void main() {
   testWidgets('Landing page smoke test', (WidgetTester tester) async {
-    await tester.pumpWidget(const TravelLankaApp());
+    await tester.pumpWidget(const TravelLankaApp(isLoggedIn: false));
 
     expect(find.text('Sign In'), findsOneWidget);
     expect(find.text('Sign Up'), findsOneWidget);

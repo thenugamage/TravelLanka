@@ -415,7 +415,7 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
-  /// POST /places/trip-distance  →  TripDistanceResponse
+  /// POST /places/trip-distance  →  TripDistanceResponse (includes route_polyline)
   static Future<Map<String, dynamic>> getTripDistance(
     List<Map<String, dynamic>> locations,
   ) async {
@@ -426,6 +426,30 @@ class ApiService {
           body: jsonEncode({'locations': locations}),
         )
         .timeout(const Duration(seconds: 20));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /places/directions  →  DirectionsResponse
+  ///
+  /// Returns encoded polyline + distance/duration.
+  /// Use [mode] = 'transit' to get step-by-step bus/train info.
+  static Future<Map<String, dynamic>> getDirections({
+    required double originLat,
+    required double originLng,
+    required double destLat,
+    required double destLng,
+    String mode = 'driving',
+  }) async {
+    final uri = Uri.parse('$_base/places/directions').replace(queryParameters: {
+      'origin_lat': originLat.toString(),
+      'origin_lng': originLng.toString(),
+      'dest_lat': destLat.toString(),
+      'dest_lng': destLng.toString(),
+      'mode': mode,
+    });
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
     return _parse(res) as Map<String, dynamic>;
   }
 
@@ -467,6 +491,67 @@ class ApiService {
           body: jsonEncode(body),
         )
         .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  // ── POI (DB-backed, zero Google cost) ────────────────────────────────────
+
+  /// GET /poi/nearby  →  { total, places: [PlaceOut] }
+  /// Queries the local places DB — no Google API call, instant, free.
+  static Future<Map<String, dynamic>> getPOINearby({
+    required double lat,
+    required double lng,
+    double radius = 3.0,
+    String? category,
+    String? subcategory,
+    double minRating = 0.0,
+    int limit = 200,
+  }) async {
+    final params = <String, String>{
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radius.toString(),
+      'min_rating': minRating.toString(),
+      'limit': limit.toString(),
+    };
+    if (category != null) params['category'] = category;
+    if (subcategory != null) params['subcategory'] = subcategory;
+    final uri = Uri.parse('$_base/poi/nearby').replace(queryParameters: params);
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /poi/search  →  { total, places: [PlaceOut] }
+  static Future<Map<String, dynamic>> searchPOI({
+    required String query,
+    double? lat,
+    double? lng,
+    double radius = 10.0,
+    String? category,
+    int limit = 30,
+  }) async {
+    final params = <String, String>{
+      'q': query,
+      'radius': radius.toString(),
+      'limit': limit.toString(),
+    };
+    if (lat != null) params['lat'] = lat.toString();
+    if (lng != null) params['lng'] = lng.toString();
+    if (category != null) params['category'] = category;
+    final uri = Uri.parse('$_base/poi/search').replace(queryParameters: params);
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// GET /poi/categories  →  { categories: [...], total_places: N }
+  static Future<Map<String, dynamic>> getPOICategories() async {
+    final res = await http
+        .get(Uri.parse('$_base/poi/categories'), headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 10));
     return _parse(res) as Map<String, dynamic>;
   }
 

@@ -1,5 +1,5 @@
 from pydantic import BaseModel
-from typing import List, Literal
+from typing import List, Literal, Optional
 
 TransportType = Literal["bus", "train", "tuk"]
 
@@ -30,5 +30,6 @@ class TransportComparisonOut(BaseModel):
     """All available transport modes for a route, sorted by cost."""
     from_name: str
     to_name: str
-    distance_km: float          # straight-line (haversine) km
+    distance_km: float                    # straight-line (haversine) km
+    road_distance_km: Optional[float] = None  # actual road km from Directions API
     options: List[TransportOption]

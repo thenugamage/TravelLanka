@@ -16,6 +16,7 @@ from app.routers.dayout import router as dayout_router
 from app.routers.places import router as places_router
 from app.routers.laptop_location import router as laptop_location_router
 from app.admin_panel.router import router as admin_router
+from app.routers.poi import router as poi_router
 
 # Import models for table registration
 from app.models.destination import Destination  # noqa: F401
@@ -26,6 +27,7 @@ from app.models.attraction import Attraction  # noqa: F401
 from app.models.user import User  # noqa: F401
 from app.models.event import Event  # noqa: F401
 from app.models.climate_monthly import ClimateMonthly  # noqa: F401
+from app.models.place import Place  # noqa: F401
 
 
 from app.seed.seed_data import seed_destinations, seed_transport, seed_hotels, seed_events, seed_climate
@@ -52,6 +54,7 @@ app.include_router(places_router)
 app.include_router(laptop_location_router)
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router)
+app.include_router(poi_router)
 
 
 def _run_enrichment() -> None:

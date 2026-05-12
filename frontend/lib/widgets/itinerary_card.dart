@@ -1264,21 +1264,26 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final cat = (a['category'] as String? ?? 'attraction').toLowerCase();
     final icon = _catIcons[cat] ?? Icons.attractions_outlined;
     final color = _catColors[cat] ?? const Color(0xFF33A1FD);
+    final photoUrl = a['photo_url'] as String?;
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 3),
       child: Row(
         children: [
-          Container(
-            width: 28,
-            height: 28,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: color.withValues(alpha: 0.12),
-            ),
-            child: Icon(icon, color: color, size: 14),
-          ),
-          const SizedBox(width: 8),
+          if (photoUrl != null && photoUrl.isNotEmpty)
+            ClipRRect(
+              borderRadius: BorderRadius.circular(8),
+              child: Image.network(
+                photoUrl,
+                width: 48,
+                height: 48,
+                fit: BoxFit.cover,
+                errorBuilder: (_, _, _) => _attractionIconBox(color, icon),
+              ),
+            )
+          else
+            _attractionIconBox(color, icon),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               name,
@@ -1295,6 +1300,18 @@ class _ItineraryCardState extends State<ItineraryCard> {
           ),
         ],
       ),
+    );
+  }
+
+  Widget _attractionIconBox(Color color, IconData icon) {
+    return Container(
+      width: 48,
+      height: 48,
+      decoration: BoxDecoration(
+        borderRadius: BorderRadius.circular(8),
+        color: color.withValues(alpha: 0.12),
+      ),
+      child: Icon(icon, color: color, size: 20),
     );
   }
 

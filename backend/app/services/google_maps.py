@@ -40,17 +40,62 @@ class GoogleMapsService:
             return None
 
     def get_distance_matrix(self, origins, destinations, mode="driving"):
-        """Real-time travel time and distance with traffic data."""
+        """
+        Real-time travel time and distance.
+        Tries Routes API first (better traffic model, TWO_WHEELER support),
+        falls back to legacy Distance Matrix API.
+        """
+        from app.services.routes_service import routes_service
+        result = routes_service.compute_route_matrix(origins, destinations, mode=mode)
+        if result is not None:
+            return result
+        # Legacy fallback — note: legacy API does not support tuk/TWO_WHEELER
+        legacy_mode = "driving" if mode in ("tuk", "tuk_tuk") else mode
         try:
-            matrix = self.client.distance_matrix(
+            return self.client.distance_matrix(
                 origins=origins,
                 destinations=destinations,
-                mode=mode,
+                mode=legacy_mode,
                 departure_time="now",
             )
-            return matrix
         except Exception as e:
-            logger.error("Error fetching distance matrix: %s", e)
+            logger.error("Distance Matrix API fallback error: %s", e)
+            return None
+
+    def get_directions(
+        self,
+        origin: str,
+        destination: str,
+        mode: str = "driving",
+        waypoints: list | None = None,
+    ):
+        """
+        Full route directions including encoded polyline and step details.
+        Tries Routes API first (supports tuk/TWO_WHEELER, higher-precision
+        polylines), falls back to legacy Directions API.
+        Returns a list of normalised route dicts; callers should use routes[0].
+        """
+        from app.services.routes_service import routes_service
+        result = routes_service.compute_routes(origin, destination, mode=mode, waypoints=waypoints)
+        if result is not None:
+            return result
+        # Legacy fallback — does not support tuk/TWO_WHEELER
+        legacy_mode = "driving" if mode in ("tuk", "tuk_tuk") else mode
+        try:
+            kwargs: dict = dict(
+                origin=origin,
+                destination=destination,
+                mode=legacy_mode,
+                alternatives=False,
+            )
+            if waypoints:
+                kwargs["waypoints"] = waypoints
+            if legacy_mode in ("driving", "transit"):
+                kwargs["departure_time"] = "now"
+            result = self.client.directions(**kwargs)
+            return result if result else None
+        except Exception as e:
+            logger.error("Directions API fallback error (%s→%s, mode=%s): %s", origin, destination, mode, e)
             return None
 
 

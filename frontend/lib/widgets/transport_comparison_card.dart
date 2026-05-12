@@ -146,11 +146,21 @@ class _TransportComparisonCardState extends State<TransportComparisonCard> {
         if (distKm != null)
           Padding(
             padding: const EdgeInsets.only(left: 2, bottom: 6),
-            child: Text(
-              '~${distKm.toStringAsFixed(0)} km straight-line  •  '
-              '~${(distKm * 1.3).toStringAsFixed(0)} km road',
-              style: const TextStyle(color: Color(0xFF444444), fontSize: 9),
-            ),
+            child: Builder(builder: (context) {
+              final roadKm = (_data!['road_distance_km'] as num?)?.toDouble();
+              if (roadKm != null) {
+                return Text(
+                  '${roadKm.toStringAsFixed(0)} km road  •  '
+                  '${distKm.toStringAsFixed(0)} km straight-line',
+                  style: const TextStyle(color: Color(0xFF555566), fontSize: 9),
+                );
+              }
+              return Text(
+                '~${distKm.toStringAsFixed(0)} km straight-line  •  '
+                '~${(distKm * 1.3).toStringAsFixed(0)} km road (est.)',
+                style: const TextStyle(color: Color(0xFF444444), fontSize: 9),
+              );
+            }),
           ),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,

@@ -69,6 +69,7 @@ class ItineraryDay(BaseModel):
     base: str
     base_lat: Optional[float] = None
     base_lng: Optional[float] = None
+    photo_url: Optional[str] = None      # destination hero image (S3 or Google photo)
     hotel: Optional[HotelItem] = None
     morning: List[AttractionItem] = Field(default_factory=list)
     afternoon: List[AttractionItem] = Field(default_factory=list)

@@ -87,3 +87,22 @@ def duration_estimate(mode: str, haversine_km: float) -> float:
     speed = SPEED_KMH.get(key, 45.0)
     buffer = BUFFER_H.get(key, 0.5)
     return round((road_km / speed) + buffer, 1)
+
+
+def cost_from_road_km(mode: str, road_km: float) -> float:
+    """Estimates LKR cost for *mode* given actual road distance (from Directions API)."""
+    key = mode.lower().strip()
+    if key == "private":
+        fuel_cost = (road_km / FUEL_KM_PER_LITRE) * FUEL_PRICE_LKR
+        return max(round(fuel_cost), int(MINIMUM.get("private", 600)))
+    rate = RATE.get(key, 15.0)
+    minimum = MINIMUM.get(key, 150.0)
+    return max(round(road_km * rate), minimum)
+
+
+def duration_from_road_km(mode: str, road_km: float) -> float:
+    """Estimates travel time (hours) for *mode* given actual road distance (from Directions API)."""
+    key = mode.lower().strip()
+    speed = SPEED_KMH.get(key, 45.0)
+    buffer = BUFFER_H.get(key, 0.5)
+    return round((road_km / speed) + buffer, 1)

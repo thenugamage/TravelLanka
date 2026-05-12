@@ -57,6 +57,37 @@ _CATEGORY_MAP: dict[str, str] = {
     "tourist_attraction": "culture",
 }
 
+# Google Place types that disqualify a result from being stored as a visitable attraction.
+# Google's tourist_attraction nearby search frequently returns businesses (agencies,
+# banks, shops) that have self-tagged as tourist attractions — this list prevents them
+# from entering the DB.
+_SKIP_TYPES: set[str] = {
+    # Commercial / service businesses
+    "travel_agency", "real_estate_agency", "insurance_agency",
+    "accounting", "lawyer", "finance",
+    # Retail / food (handled by separate tables / endpoints)
+    "store", "supermarket", "grocery_or_supermarket",
+    "shopping_mall", "clothing_store", "electronics_store",
+    "restaurant", "cafe", "food", "bakery", "bar",
+    # Transport & automotive
+    "car_dealer", "car_rental", "car_wash", "gas_station",
+    "taxi_stand", "bus_station", "subway_station", "transit_station",
+    "parking",
+    # Accommodation (already in hotels table)
+    "lodging",
+    # Health / emergency
+    "hospital", "pharmacy", "doctor", "dentist",
+    "veterinary_care", "physiotherapist",
+    # Utility / civic
+    "bank", "atm", "post_office", "police", "fire_station",
+    "local_government_office", "city_hall", "courthouse",
+    # Household services
+    "laundry", "moving_company", "electrician", "plumber",
+    "locksmith", "painter", "roofing_contractor",
+    # Funeral / religious admin
+    "funeral_home",
+}
+
 
 def photo_url(photo_reference: str, max_width: int = 800) -> str:
     return (
@@ -236,6 +267,18 @@ def fetch_attractions_for_destination(dest: Destination, db: Session, max_result
         if not place_id:
             continue
 
+        # Skip businesses that are not genuine tourist attractions
+        place_types: list[str] = r.get("types", [])
+        if set(place_types) & _SKIP_TYPES:
+            logger.debug("Skipping non-attraction %r (types: %s)", r.get("name"), place_types)
+            continue
+
+        # Skip permanently closed places and low-rated results (< 3.5)
+        if r.get("business_status") == "CLOSED_PERMANENTLY":
+            continue
+        if (r.get("rating") or 0) < 3.5:
+            continue
+
         existing = db.query(Attraction).filter(Attraction.google_place_id == place_id).first()
         if existing:
             existing.rating = r.get("rating", existing.rating)
@@ -246,7 +289,7 @@ def fetch_attractions_for_destination(dest: Destination, db: Session, max_result
         photos = r.get("photos", [])
         p_url = photo_url(photos[0]["photo_reference"]) if photos else None
         loc = r.get("geometry", {}).get("location", {})
-        category = _infer_category(r.get("types", []))
+        category = _infer_category(place_types)
         ratings_total = r.get("user_ratings_total") or 0
         popularity = min(ratings_total / 5000.0, 1.0)
 

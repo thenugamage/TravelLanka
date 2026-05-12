@@ -142,3 +142,30 @@ class TripDistanceResponse(BaseModel):
     total_distance_km: float
     total_duration_minutes: float
     legs: List[TripLeg] = Field(default_factory=list)
+    route_polyline: Optional[str] = None  # encoded polyline for the full route
+
+
+# ── Directions API ─────────────────────────────────────────────────────────────
+
+class TransitStep(BaseModel):
+    """One TRANSIT step within a route (bus stop, train segment, etc.)."""
+    instruction: Optional[str] = None
+    distance_text: Optional[str] = None
+    duration_text: Optional[str] = None
+    vehicle_type: Optional[str] = None   # BUS, SUBWAY, RAIL, TRAM, …
+    line_name: Optional[str] = None      # short name or full name of the line
+    departure_stop: Optional[str] = None
+    arrival_stop: Optional[str] = None
+    num_stops: Optional[int] = None
+
+
+class DirectionsResponse(BaseModel):
+    origin: str
+    destination: str
+    distance_km: float
+    duration_minutes: float
+    distance_text: str
+    duration_text: str
+    mode: str
+    polyline: str                                          # encoded overview polyline
+    transit_steps: List[TransitStep] = Field(default_factory=list)
