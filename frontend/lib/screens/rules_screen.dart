@@ -31,8 +31,28 @@ class RulesScreen extends StatelessWidget {
               color: const Color(0xFF2176FF).withValues(alpha: 0.2)),
         ),
       ),
-      body: ListView(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/other-fuctions-screen-bg.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66E0ECFF), Color(0x9933A1FD)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+          ListView(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
         children: [
           _buildInfoBanner(),
           const SizedBox(height: 16),
@@ -136,6 +156,8 @@ class RulesScreen extends StatelessWidget {
             subtitle: 'eta.gov.lk',
             color: const Color(0xFF40C9A2),
             url: 'https://www.eta.gov.lk',
+          ),
+        ],
           ),
         ],
       ),

@@ -1,6 +1,6 @@
 import 'dart:async';
-import 'dart:ui';
 import 'package:flutter/material.dart';
+import 'package:url_launcher/url_launcher.dart';
 import '../services/api_service.dart';
 
 // ── Data model ────────────────────────────────────────────────────────────────
@@ -119,36 +119,58 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
       children: [
         // ── Section header ────────────────────────────────────────────────
         Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 20),
+          padding: const EdgeInsets.only(left: 4, right: 20),
           child: Row(
             children: [
-              const SizedBox(width: 6),
               const Text(
                 'TOURISM NEWS',
                 style: TextStyle(
                   color: Color.fromARGB(255, 0, 0, 0),
-                  fontSize: 13,
+                  fontSize: 15,
                   fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
                 ),
               ),
               const SizedBox(width: 8),
               const Expanded(
-                child: Divider(color: Color(0xFF2A3350), height: 1),
+                child: Divider(
+                  color: Color(0xFF2A3350),
+                  height: 3,
+                  thickness: 2,
+                ),
               ),
               if (!_loading && _items.isNotEmpty) ...[
                 const SizedBox(width: 8),
-                Text(
-                  'LIVE',
-                  style: TextStyle(
-                    color: const Color(0xFF00E676),
-                    fontSize: 11,
-                    fontWeight: FontWeight.w700,
-                    letterSpacing: 1.0,
-                    shadows: [
-                      Shadow(color: const Color(0xFF00E676), blurRadius: 6),
-                    ],
-                  ),
+                Stack(
+                  children: [
+                    Text(
+                      'LIVE',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                        foreground: Paint()
+                          ..style = PaintingStyle.stroke
+                          ..strokeWidth = 2.5
+                          ..color = Colors.black,
+                      ),
+                    ),
+                    Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: const Color(0xFF00E676),
+                        fontSize: 11,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: 1.0,
+                        shadows: [
+                          Shadow(
+                            color: const Color(0xFF00E676),
+                            blurRadius: 6,
+                          ),
+                        ],
+                      ),
+                    ),
+                  ],
                 ),
                 const SizedBox(width: 4),
                 Container(
@@ -175,7 +197,7 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
 
         // ── Carousel ──────────────────────────────────────────────────────
         SizedBox(
-          height: 200,
+          height: 250,
           child: _loading
               ? _buildShimmer()
               : _error != null
@@ -197,7 +219,19 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
                         duration: const Duration(milliseconds: 300),
                         child: Padding(
                           padding: const EdgeInsets.symmetric(horizontal: 5),
-                          child: _NewsCard(item: item),
+                          child: GestureDetector(
+                            onTap: () async {
+                              if (item.sourceUrl.isEmpty) return;
+                              final uri = Uri.tryParse(item.sourceUrl);
+                              if (uri != null && await canLaunchUrl(uri)) {
+                                await launchUrl(
+                                  uri,
+                                  mode: LaunchMode.externalApplication,
+                                );
+                              }
+                            },
+                            child: _NewsCard(item: item),
+                          ),
                         ),
                       );
                     },
@@ -291,105 +325,102 @@ class _NewsCard extends StatelessWidget {
   Widget build(BuildContext context) {
     return ClipRRect(
       borderRadius: BorderRadius.circular(18),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          decoration: BoxDecoration(
-            color: const Color(0xFF141115).withValues(alpha: 0.82),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: const Color(0xFF000000).withValues(alpha: 0.18),
-              width: 1,
-            ),
-            boxShadow: [
-              BoxShadow(
-                color: Colors.black.withValues(alpha: 0.30),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
+      child: Container(
+        decoration: BoxDecoration(
+          color: const Color(0xFF141115),
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(
+            color: const Color(0xFF2A3350).withValues(alpha: 0.6),
+            width: 1,
           ),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              // ── Image ─────────────────────────────────────────────────
-              Expanded(
-                flex: 5,
-                child: ClipRRect(
-                  borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18),
-                  ),
-                  child: _NewsImage(url: item.imageUrl),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.30),
+              blurRadius: 14,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // ── Image ─────────────────────────────────────────────────
+            Expanded(
+              flex: 5,
+              child: ClipRRect(
+                borderRadius: const BorderRadius.vertical(
+                  top: Radius.circular(18),
                 ),
+                child: _NewsImage(url: item.imageUrl),
               ),
+            ),
 
-              // ── Text content ──────────────────────────────────────────
-              Expanded(
-                flex: 4,
-                child: Padding(
-                  padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      // Date badge
-                      if (item.date.isNotEmpty)
-                        Row(
-                          children: [
-                            const Icon(
-                              Icons.calendar_today_outlined,
-                              color: Color(0xFF33A1FD),
-                              size: 10,
-                            ),
-                            const SizedBox(width: 4),
-                            Text(
-                              item.date,
-                              style: const TextStyle(
-                                color: Color(0xFF33A1FD),
-                                fontSize: 10,
-                                fontWeight: FontWeight.w600,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                          ],
-                        ),
-
-                      const SizedBox(height: 4),
-
-                      // Title
-                      Flexible(
-                        child: Text(
-                          item.title,
-                          style: const TextStyle(
-                            color: Color(0xFFFDFFFC),
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            height: 1.35,
+            // ── Text content ──────────────────────────────────────────
+            Expanded(
+              flex: 4,
+              child: Padding(
+                padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    // Date badge
+                    if (item.date.isNotEmpty)
+                      Row(
+                        children: [
+                          const Icon(
+                            Icons.calendar_today_outlined,
+                            color: Color(0xFF33A1FD),
+                            size: 10,
                           ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
-                        ),
+                          const SizedBox(width: 4),
+                          Text(
+                            item.date,
+                            style: const TextStyle(
+                              color: Color(0xFF33A1FD),
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              letterSpacing: 0.2,
+                            ),
+                          ),
+                        ],
                       ),
 
-                      // Summary
-                      if (item.summary.isNotEmpty) ...[
-                        const SizedBox(height: 3),
-                        Text(
-                          item.summary,
-                          style: const TextStyle(
-                            color: Color(0xFF888888),
-                            fontSize: 10,
-                            height: 1.4,
-                          ),
-                          maxLines: 2,
-                          overflow: TextOverflow.ellipsis,
+                    const SizedBox(height: 4),
+
+                    // Title
+                    Flexible(
+                      child: Text(
+                        item.title,
+                        style: const TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          height: 1.35,
                         ),
-                      ],
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                    ),
+
+                    // Summary
+                    if (item.summary.isNotEmpty) ...[
+                      const SizedBox(height: 3),
+                      Text(
+                        item.summary,
+                        style: const TextStyle(
+                          color: Color(0xFF888888),
+                          fontSize: 10,
+                          height: 1.4,
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ],
-                  ),
+                  ],
                 ),
               ),
-            ],
-          ),
+            ),
+          ],
         ),
       ),
     );

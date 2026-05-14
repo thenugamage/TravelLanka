@@ -131,7 +131,27 @@ class _DistanceCalculatorScreenState extends State<DistanceCalculatorScreen> {
         ),
         centerTitle: true,
       ),
-      body: _loadingDests
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/other-fuctions-screen-bg.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66E0ECFF), Color(0x9933A1FD)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+          _loadingDests
           ? const Center(child: CircularProgressIndicator(color: _blueLight))
           : SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(20, 8, 20, 40),
@@ -160,6 +180,8 @@ class _DistanceCalculatorScreenState extends State<DistanceCalculatorScreen> {
                 ],
               ),
             ),
+        ],
+      ),
     );
   }
 

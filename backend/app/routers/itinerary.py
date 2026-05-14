@@ -1,10 +1,13 @@
+from datetime import datetime, timezone
 from typing import Annotated, Optional
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 from app.core.db import get_db
 from app.models.user import User
+from app.models.active_trip_session import ActiveTripSession
 from app.routers.auth import get_current_active_user, get_optional_user
+from app.schemas.active_trip import ActiveTripUpsertRequest, ActiveTripResponse
 
 from app.schemas.itinerary import (
     GenerateItineraryRequest,
@@ -216,3 +219,71 @@ def place_info(destination: str, db: Session = Depends(get_db)):
         info["rating"] = dest.rating
 
     return info
+
+
+# ── Active trip session ───────────────────────────────────────────────────────
+
+@router.put("/active", response_model=ActiveTripResponse)
+def upsert_active_trip(
+    req: ActiveTripUpsertRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Create or overwrite the authenticated user's in-progress trip session."""
+    session = db.query(ActiveTripSession).filter_by(user_id=current_user.id).first()
+    now = datetime.now(timezone.utc)
+    if session:
+        session.itinerary = req.itinerary
+        session.user_profile = req.user_profile
+        session.chat_history = req.chat_history
+        session.updated_at = now
+    else:
+        session = ActiveTripSession(
+            user_id=current_user.id,
+            itinerary=req.itinerary,
+            user_profile=req.user_profile,
+            chat_history=req.chat_history,
+            updated_at=now,
+        )
+        db.add(session)
+    db.commit()
+    db.refresh(session)
+    return ActiveTripResponse(
+        id=session.id,
+        itinerary=session.itinerary,
+        user_profile=session.user_profile,
+        chat_history=session.chat_history,
+        created_at=str(session.created_at),
+        updated_at=str(session.updated_at),
+    )
+
+
+@router.get("/active", response_model=ActiveTripResponse)
+def get_active_trip(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Return the authenticated user's active trip session, or 404 if none."""
+    session = db.query(ActiveTripSession).filter_by(user_id=current_user.id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="No active trip session")
+    return ActiveTripResponse(
+        id=session.id,
+        itinerary=session.itinerary,
+        user_profile=session.user_profile,
+        chat_history=session.chat_history,
+        created_at=str(session.created_at),
+        updated_at=str(session.updated_at),
+    )
+
+
+@router.delete("/active", status_code=204)
+def clear_active_trip(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Delete the active trip session (user marked trip as completed or reset)."""
+    session = db.query(ActiveTripSession).filter_by(user_id=current_user.id).first()
+    if session:
+        db.delete(session)
+        db.commit()

@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
@@ -244,6 +243,16 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
     setState(() { _goingForward = false; _currentStep = _visibleSteps[idx - 1]; });
   }
 
+  static const _kSkippableSteps = {_sInterests};
+
+  bool get _canSkip => _kSkippableSteps.contains(_currentStep);
+
+  void _skipStep() {
+    final idx = _currentVisibleIndex;
+    if (idx == _totalVisibleSteps - 1) { _generateAndLaunch(); return; }
+    setState(() { _goingForward = true; _currentStep = _visibleSteps[idx + 1]; });
+  }
+
   void _flushControllers() {
     final b = _budgetCtrl.text.replaceAll(',', '').trim();
     if (b.isNotEmpty) {
@@ -444,6 +453,7 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                     ),
                   ),
                 ),
+                if (_canSkip) _buildSkipBtn(),
                 _buildBottomBar(),
               ],
             ),
@@ -456,27 +466,17 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
   // ── Background ────────────────────────────────────────────────────────────
   Widget _buildBg() {
     return Stack(
+      fit: StackFit.expand,
       children: [
+        Image.asset('assets/images/questioneris-bg.png', fit: BoxFit.cover),
+        Container(color: const Color(0x77000000)),
         Container(
           decoration: const BoxDecoration(
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Color(0xFF141B2D), _bg],
-              stops: [0.0, 0.55],
-            ),
-          ),
-        ),
-        Positioned(
-          top: -90, right: -90,
-          child: Container(
-            width: 300, height: 300,
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              gradient: RadialGradient(colors: [
-                _amber.withValues(alpha: 0.07),
-                Colors.transparent,
-              ]),
+              colors: [Color(0x44E0ECFF), Color(0x7733A1FD)],
+              stops: [0.5, 1.0],
             ),
           ),
         ),
@@ -590,7 +590,7 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
               _stepSubtitle,
               key: ValueKey('s$_currentStep'),
               style: const TextStyle(
-                  color: _textSec, fontSize: 13, height: 1.4),
+                  color: Color(0xFFFFFFFF), fontSize: 13, height: 1.4),
             ),
           ),
         ],
@@ -598,17 +598,48 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
     );
   }
 
+  // ── Skip button ───────────────────────────────────────────────────────────
+  Widget _buildSkipBtn() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(20, 4, 20, 0),
+      child: GestureDetector(
+        onTap: _skipStep,
+        child: Container(
+          width: double.infinity,
+          height: 42,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E2535),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF4A5570), width: 1.2),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.skip_next_outlined, color: Color(0xFFBBBBCC), size: 16),
+              SizedBox(width: 6),
+              Text(
+                'Skip',
+                style: TextStyle(
+                  color: Color(0xFFBBBBCC),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   // ── Bottom bar ────────────────────────────────────────────────────────────
   Widget _buildBottomBar() {
     final isLast = _currentVisibleIndex == _totalVisibleSteps - 1;
-    return ClipRRect(
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 12, sigmaY: 12),
-        child: Container(
+    return Container(
           padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
-          decoration: BoxDecoration(
-            color: _bg.withValues(alpha: 0.88),
-            border: const Border(top: BorderSide(color: _border)),
+          decoration: const BoxDecoration(
+            color: _bg,
+            border: Border(top: BorderSide(color: _border)),
           ),
           child: Row(
             children: [
@@ -638,6 +669,10 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                         end: Alignment.centerRight,
                       ),
                       borderRadius: BorderRadius.circular(18),
+                      border: Border.all(
+                        color: Colors.white.withValues(alpha: 0.35),
+                        width: 1.5,
+                      ),
                       boxShadow: [
                         BoxShadow(
                           color: _amber.withValues(alpha: 0.28),
@@ -662,9 +697,7 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
               ),
             ],
           ),
-        ),
-      ),
-    );
+        );
   }
 
   // ── Step router ───────────────────────────────────────────────────────────
@@ -713,17 +746,18 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
               child: AnimatedContainer(
                 duration: const Duration(milliseconds: 200),
                 decoration: BoxDecoration(
-                  color: sel ? _amber.withValues(alpha: 0.11) : _surface,
+                  color: sel ? _amber.withValues(alpha: 0.28) : _surface,
                   borderRadius: BorderRadius.circular(20),
                   border: Border.all(
                     color: sel ? _amber : _border,
-                    width: sel ? 1.5 : 1,
+                    width: sel ? 2.0 : 1,
                   ),
                   boxShadow: sel
                       ? [BoxShadow(
-                          color: _amber.withValues(alpha: 0.14),
-                          blurRadius: 14,
-                          offset: const Offset(0, 4),
+                          color: _amber.withValues(alpha: 0.45),
+                          blurRadius: 16,
+                          spreadRadius: 1,
+                          offset: const Offset(0, 2),
                         )]
                       : null,
                 ),
@@ -862,15 +896,16 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
               margin: const EdgeInsets.only(bottom: 14),
               padding: const EdgeInsets.all(20),
               decoration: BoxDecoration(
-                color: sel ? _amber.withValues(alpha: 0.10) : _surface,
+                color: sel ? _amber.withValues(alpha: 0.28) : _surface,
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                    color: sel ? _amber : _border, width: sel ? 1.5 : 1),
+                    color: sel ? _amber : _border, width: sel ? 2.0 : 1),
                 boxShadow: sel
                     ? [BoxShadow(
-                        color: _amber.withValues(alpha: 0.12),
-                        blurRadius: 14,
-                        offset: const Offset(0, 4),
+                        color: _amber.withValues(alpha: 0.45),
+                        blurRadius: 16,
+                        spreadRadius: 1,
+                        offset: const Offset(0, 2),
                       )]
                     : null,
               ),
@@ -984,10 +1019,10 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                 padding: const EdgeInsets.symmetric(
                     horizontal: 14, vertical: 8),
                 decoration: BoxDecoration(
-                  color: sel ? _amber.withValues(alpha: 0.14) : _surface,
+                  color: sel ? _amber.withValues(alpha: 0.28) : _surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                      color: sel ? _amber : _border),
+                  border: Border.all(color: sel ? _amber : _border, width: sel ? 2.0 : 1),
+                  boxShadow: sel ? [BoxShadow(color: _amber.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)] : [],
                 ),
                 child: Text(
                   d,
@@ -1035,12 +1070,13 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                 padding: const EdgeInsets.symmetric(
                     horizontal: 14, vertical: 10),
                 decoration: BoxDecoration(
-                  color: sel ? _teal.withValues(alpha: 0.12) : _surface,
+                  color: sel ? _teal.withValues(alpha: 0.28) : _surface,
                   borderRadius: BorderRadius.circular(24),
                   border: Border.all(
                     color: sel ? _teal : _border,
-                    width: sel ? 1.5 : 1,
+                    width: sel ? 2.0 : 1,
                   ),
+                  boxShadow: sel ? [BoxShadow(color: _teal.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)] : [],
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -1179,10 +1215,10 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                 padding: const EdgeInsets.symmetric(
                     horizontal: 14, vertical: 9),
                 decoration: BoxDecoration(
-                  color: sel ? _amber.withValues(alpha: 0.14) : _surface,
+                  color: sel ? _amber.withValues(alpha: 0.28) : _surface,
                   borderRadius: BorderRadius.circular(22),
-                  border: Border.all(
-                      color: sel ? _amber : _border),
+                  border: Border.all(color: sel ? _amber : _border, width: sel ? 2.0 : 1),
+                  boxShadow: sel ? [BoxShadow(color: _amber.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)] : [],
                 ),
                 child: Text(
                   loc,
@@ -1241,15 +1277,16 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
         width: double.infinity,
         padding: const EdgeInsets.all(20),
         decoration: BoxDecoration(
-          color: sel ? _amber.withValues(alpha: 0.10) : _surface,
+          color: sel ? _amber.withValues(alpha: 0.28) : _surface,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-              color: sel ? _amber : _border, width: sel ? 1.5 : 1),
+              color: sel ? _amber : _border, width: sel ? 2.0 : 1),
           boxShadow: sel
               ? [BoxShadow(
-                  color: _amber.withValues(alpha: 0.12),
-                  blurRadius: 14,
-                  offset: const Offset(0, 4),
+                  color: _amber.withValues(alpha: 0.45),
+                  blurRadius: 16,
+                  spreadRadius: 1,
+                  offset: const Offset(0, 2),
                 )]
               : null,
         ),
@@ -1415,9 +1452,10 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
           duration: const Duration(milliseconds: 180),
           padding: const EdgeInsets.symmetric(vertical: 12, horizontal: 4),
           decoration: BoxDecoration(
-            color: sel ? _amber.withValues(alpha: 0.12) : _surface,
+            color: sel ? _amber.withValues(alpha: 0.28) : _surface,
             borderRadius: BorderRadius.circular(14),
-            border: Border.all(color: sel ? _amber : _border),
+            border: Border.all(color: sel ? _amber : _border, width: sel ? 2.0 : 1),
+            boxShadow: sel ? [BoxShadow(color: _amber.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)] : [],
           ),
           child: Column(
             children: [
@@ -1470,12 +1508,13 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
               padding: const EdgeInsets.symmetric(
                   horizontal: 16, vertical: 14),
               decoration: BoxDecoration(
-                color: sel ? _amber.withValues(alpha: 0.10) : _surface,
+                color: sel ? _amber.withValues(alpha: 0.28) : _surface,
                 borderRadius: BorderRadius.circular(18),
                 border: Border.all(
                   color: sel ? _amber : _border,
-                  width: sel ? 1.5 : 1,
+                  width: sel ? 2.0 : 1,
                 ),
+                boxShadow: sel ? [BoxShadow(color: _amber.withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1)] : [],
               ),
               child: Row(
                 children: [

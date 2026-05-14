@@ -102,16 +102,14 @@ class _SignInScreenState extends State<SignInScreen> {
           SafeArea(
             child: Column(
               children: [
-                const SizedBox(height: 18),
+                const Spacer(flex: 2),
                 _buildTitle(),
                 const SizedBox(height: 16),
-                Expanded(
-                  child: SingleChildScrollView(
-                    padding: const EdgeInsets.symmetric(horizontal: 22),
-                    child: _buildCard(),
-                  ),
+                Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 22),
+                  child: _buildCard(),
                 ),
-                const SizedBox(height: 16),
+                const Spacer(flex: 3),
                 _buildBackButton(),
                 const SizedBox(height: 28),
               ],
@@ -168,17 +166,6 @@ class _SignInScreenState extends State<SignInScreen> {
                 label: _isGoogleLoading ? '${loc.signIn}...' : loc.continueWithGoogle,
                 iconPath: 'assets/images/google_icon.svg',
                 onPressed: _isGoogleLoading ? null : _handleGoogleSignIn,
-              ),
-              const SizedBox(height: 12),
-              _buildSocialButton(
-                label: 'Sign In with Facebook',
-                iconPath: 'assets/images/facebook_icon.svg',
-                onPressed: () => ScaffoldMessenger.of(context).showSnackBar(
-                  const SnackBar(
-                    content: Text('Facebook login coming soon'),
-                    behavior: SnackBarBehavior.floating,
-                  ),
-                ),
               ),
             ],
           ),

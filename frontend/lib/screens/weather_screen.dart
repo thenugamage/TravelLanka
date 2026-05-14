@@ -88,7 +88,27 @@ class _WeatherScreenState extends State<WeatherScreen> {
     return Scaffold(
       backgroundColor: const Color(0xFF0E1320),
       appBar: _buildAppBar(),
-      body: _loadingDests
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/other-fuctions-screen-bg.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66E0ECFF), Color(0x9933A1FD)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+          _loadingDests
           ? const Center(child: CircularProgressIndicator(color: Color(0xFF33A1FD)))
           : SingleChildScrollView(
               padding: const EdgeInsets.fromLTRB(16, 12, 16, 32),
@@ -106,6 +126,8 @@ class _WeatherScreenState extends State<WeatherScreen> {
                 ],
               ),
             ),
+        ],
+      ),
     );
   }
 

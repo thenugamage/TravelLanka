@@ -1,0 +1,17 @@
+<svg width="35" height="35" viewBox="0 0 35 35" fill="none" xmlns="http://www.w3.org/2000/svg">
+<g filter="url(#filter0_d_257_141)">
+<path d="M17.44 26.88C13.8755 26.88 10.457 25.464 7.93648 22.9435C5.416 20.423 4 17.0045 4 13.44C4 9.87549 5.416 6.45697 7.93648 3.93648C10.457 1.416 13.8755 0 17.44 0C21.0045 0 24.423 1.416 26.9435 3.93648C29.464 6.45697 30.88 9.87549 30.88 13.44C30.88 17.0045 29.464 20.423 26.9435 22.9435C24.423 25.464 21.0045 26.88 17.44 26.88ZM14.5907 10.5907L9.83296 21.047L20.2893 16.2893L25.047 5.83296L14.5907 10.5907ZM17.44 14.784C17.0835 14.784 16.7417 14.6424 16.4896 14.3904C16.2376 14.1383 16.096 13.7965 16.096 13.44C16.096 13.0835 16.2376 12.7417 16.4896 12.4896C16.7417 12.2376 17.0835 12.096 17.44 12.096C17.7965 12.096 18.1383 12.2376 18.3904 12.4896C18.6424 12.7417 18.784 13.0835 18.784 13.44C18.784 13.7965 18.6424 14.1383 18.3904 14.3904C18.1383 14.6424 17.7965 14.784 17.44 14.784Z" fill="black"/>
+</g>
+<defs>
+<filter id="filter0_d_257_141" x="0" y="0" width="34.88" height="34.88" filterUnits="userSpaceOnUse" color-interpolation-filters="sRGB">
+<feFlood flood-opacity="0" result="BackgroundImageFix"/>
+<feColorMatrix in="SourceAlpha" type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 127 0" result="hardAlpha"/>
+<feOffset dy="4"/>
+<feGaussianBlur stdDeviation="2"/>
+<feComposite in2="hardAlpha" operator="out"/>
+<feColorMatrix type="matrix" values="0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0 0.25 0"/>
+<feBlend mode="normal" in2="BackgroundImageFix" result="effect1_dropShadow_257_141"/>
+<feBlend mode="normal" in="SourceGraphic" in2="effect1_dropShadow_257_141" result="shape"/>
+</filter>
+</defs>
+</svg>

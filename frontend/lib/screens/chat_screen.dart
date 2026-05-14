@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
@@ -28,6 +29,22 @@ class _Message {
         'role': role == _Role.user ? 'user' : 'assistant',
         'content': text,
       };
+
+  Map<String, dynamic> toJson() => {
+        'role': role == _Role.user ? 'user' : 'bot',
+        'text': text,
+        'itinerary': itinerary,
+        'isReplan': isReplan,
+        'costDelta': costDelta,
+      };
+
+  factory _Message.fromJson(Map<String, dynamic> j) => _Message(
+        role: j['role'] == 'user' ? _Role.user : _Role.bot,
+        text: j['text'] as String? ?? '',
+        itinerary: j['itinerary'] as Map<String, dynamic>?,
+        isReplan: j['isReplan'] as bool? ?? false,
+        costDelta: (j['costDelta'] as num?)?.toDouble(),
+      );
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -59,6 +76,9 @@ class _ChatScreenState extends State<ChatScreen>
   Map<String, dynamic>? _currentItinerary;
   Map<String, dynamic>? _userProfile;
   String _userName = 'Traveller';
+  bool _isRestoring = true;
+  bool _isCompleting = false;
+  Timer? _autoSaveTimer;
 
   late AnimationController _dotController;
 
@@ -69,32 +89,19 @@ class _ChatScreenState extends State<ChatScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
+    _initSession();
+  }
+
+  Future<void> _initSession() async {
+    final name = await AuthService.getUserName();
+    final firstName = name.split(' ').first;
+    if (!mounted) return;
+    setState(() => _userName = firstName);
+
     if (widget.initialItinerary != null) {
       _currentItinerary = widget.initialItinerary;
       _userProfile = widget.initialUserProfile;
-      _loadUserAndGreetWithItinerary();
-    } else {
-      _loadUserAndGreet();
-    }
-  }
-
-  Future<void> _loadUserAndGreet() async {
-    final name = await AuthService.getUserName();
-    final firstName = name.split(' ').first;
-    if (mounted) {
-      setState(() => _userName = firstName);
-      _addBotMessage(
-        "Hi $_userName! I'm your AI Travel Planner for Sri Lanka.\n\n"
-        "Are you visiting Sri Lanka as a tourist, or are you a local planning a trip within Sri Lanka?",
-      );
-    }
-  }
-
-  Future<void> _loadUserAndGreetWithItinerary() async {
-    final name = await AuthService.getUserName();
-    final firstName = name.split(' ').first;
-    if (mounted) {
-      setState(() => _userName = firstName);
+      setState(() => _isRestoring = false);
       _addBotMessage(
         widget.initialWelcomeMessage ??
             "Hi $_userName! 🎉 I've generated your personalized Sri Lanka itinerary.\n\n"
@@ -102,11 +109,80 @@ class _ChatScreenState extends State<ChatScreen>
             "modify hotels, or add activities!",
         itinerary: _currentItinerary,
       );
+      _scheduleAutoSave();
+      return;
+    }
+
+    try {
+      final token = await AuthService.getToken();
+      if (token != null && token.isNotEmpty) {
+        final session = await ApiService.getActiveTrip(token: token);
+        if (session != null && mounted) {
+          _currentItinerary = session['itinerary'] as Map<String, dynamic>?;
+          _userProfile = session['user_profile'] as Map<String, dynamic>?;
+          final rawHistory = session['chat_history'] as List?;
+          if (rawHistory != null && rawHistory.isNotEmpty) {
+            final restored = rawHistory
+                .map((e) => _Message.fromJson(e as Map<String, dynamic>))
+                .toList();
+            setState(() {
+              _messages.addAll(restored);
+              _isRestoring = false;
+            });
+            _scrollToBottom();
+            return;
+          }
+          // Session exists with itinerary but no chat history — show welcome back
+          if (_currentItinerary != null) {
+            setState(() => _isRestoring = false);
+            _addBotMessage(
+              "Welcome back, $_userName! 👋 Your trip is still active.\n\n"
+              "Here's your itinerary — feel free to ask me to adjust anything!",
+              itinerary: _currentItinerary,
+            );
+            return;
+          }
+        }
+      }
+    } catch (_) {
+      // Fall through to fresh start
+    }
+
+    if (mounted) {
+      setState(() => _isRestoring = false);
+      _addBotMessage(
+        "Hi $_userName! I'm your AI Travel Planner for Sri Lanka.\n\n"
+        "Are you visiting Sri Lanka as a tourist, or are you a local planning a trip within Sri Lanka?",
+      );
+    }
+  }
+
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(seconds: 2), _autoSave);
+  }
+
+  Future<void> _autoSave() async {
+    if (_currentItinerary == null) return;
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) return;
+      await ApiService.saveActiveTrip(
+        data: {
+          'itinerary': _currentItinerary,
+          'user_profile': _userProfile,
+          'chat_history': _messages.map((m) => m.toJson()).toList(),
+        },
+        token: token,
+      );
+    } catch (_) {
+      // Silent — auto-save is best-effort
     }
   }
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     _dotController.dispose();
     _inputController.dispose();
     _scrollController.dispose();
@@ -191,6 +267,8 @@ class _ChatScreenState extends State<ChatScreen>
       if (mounted) {
         setState(() => _isLoading = false);
         _addBotMessage(reply, itinerary: itinerary, isReplan: isReplan, costDelta: costDelta);
+        // Always persist after every exchange — covers plain-text messages too
+        if (_currentItinerary != null) _scheduleAutoSave();
       }
     } on ApiException catch (e) {
       if (mounted) {
@@ -283,6 +361,24 @@ class _ChatScreenState extends State<ChatScreen>
       ),
       actions: [
         if (hasItinerary) ...[
+          _isCompleting
+              ? const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 12),
+                  child: SizedBox(
+                    width: 20,
+                    height: 20,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 2,
+                      color: Color(0xFF40C9A2),
+                    ),
+                  ),
+                )
+              : IconButton(
+                  icon: const Icon(Icons.check_circle_outline,
+                      color: Color(0xFF40C9A2), size: 22),
+                  tooltip: 'Mark trip as completed',
+                  onPressed: _confirmCompleteTrip,
+                ),
           _isSaving
               ? const Padding(
                   padding: EdgeInsets.symmetric(horizontal: 12),
@@ -375,6 +471,58 @@ class _ChatScreenState extends State<ChatScreen>
     }
   }
 
+  void _confirmCompleteTrip() {
+    showDialog(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A2035),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('Mark trip as completed?',
+            style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
+        content: const Text(
+          'This will end the current trip session. The itinerary will no longer be restored when you reopen the chat.',
+          style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context),
+            child: const Text('Cancel',
+                style: TextStyle(color: Color(0xFF888888))),
+          ),
+          TextButton(
+            onPressed: () {
+              Navigator.pop(context);
+              _completeTrip();
+            },
+            child: const Text('Complete Trip',
+                style: TextStyle(color: Color(0xFF40C9A2))),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Future<void> _completeTrip() async {
+    setState(() => _isCompleting = true);
+    try {
+      final token = await AuthService.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiService.clearActiveTrip(token: token);
+      }
+    } catch (_) {}
+    if (!mounted) return;
+    setState(() {
+      _isCompleting = false;
+      _messages.clear();
+      _currentItinerary = null;
+      _userProfile = null;
+    });
+    _addBotMessage(
+      "Great! I hope you had an amazing trip, $_userName! 🌟\n\n"
+      "Whenever you're ready to plan your next adventure, I'm here to help!",
+    );
+  }
+
   void _confirmReset() {
     showDialog(
       context: context,
@@ -394,8 +542,15 @@ class _ChatScreenState extends State<ChatScreen>
                 style: TextStyle(color: Color(0xFF888888))),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
+              try {
+                final token = await AuthService.getToken();
+                if (token != null && token.isNotEmpty) {
+                  await ApiService.clearActiveTrip(token: token);
+                }
+              } catch (_) {}
+              if (!mounted) return;
               setState(() {
                 _messages.clear();
                 _currentItinerary = null;
@@ -417,6 +572,21 @@ class _ChatScreenState extends State<ChatScreen>
   // ── Message list ──────────────────────────────────────────────────────────
 
   Widget _buildMessageList() {
+    if (_isRestoring) {
+      return const Center(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            CircularProgressIndicator(color: Color(0xFF33A1FD)),
+            SizedBox(height: 12),
+            Text(
+              'Restoring your trip...',
+              style: TextStyle(color: Color(0xFF888888), fontSize: 13),
+            ),
+          ],
+        ),
+      );
+    }
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),

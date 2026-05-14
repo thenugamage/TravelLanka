@@ -29,6 +29,7 @@ from app.models.user import User  # noqa: F401
 from app.models.event import Event  # noqa: F401
 from app.models.climate_monthly import ClimateMonthly  # noqa: F401
 from app.models.place import Place  # noqa: F401
+from app.models.active_trip_session import ActiveTripSession  # noqa: F401
 
 
 from app.seed.seed_data import seed_destinations, seed_transport, seed_hotels, seed_events, seed_climate

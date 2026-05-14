@@ -311,10 +311,7 @@ class _AppHomeState extends State<_AppHome> with TickerProviderStateMixin {
       child: Opacity(
         opacity: opacity,
         child: Container(
-          width: 168,
-          height: 168,
           decoration: BoxDecoration(
-            borderRadius: BorderRadius.circular(36),
             boxShadow: [
               BoxShadow(
                 color: const Color(0xFF2176FF)
@@ -331,12 +328,10 @@ class _AppHomeState extends State<_AppHome> with TickerProviderStateMixin {
               ),
             ],
           ),
-          child: ClipRRect(
-            borderRadius: BorderRadius.circular(36),
-            child: Image.asset(
-              'assets/images/launcher_icon.png',
-              fit: BoxFit.cover,
-            ),
+          child: Image.asset(
+            'assets/images/splash-screen-logo.png',
+            width: 340,
+            fit: BoxFit.contain,
           ),
         ),
       ),
@@ -365,6 +360,7 @@ class _AppHomeState extends State<_AppHome> with TickerProviderStateMixin {
               fontWeight: FontWeight.w800,
               color: Colors.white,
               letterSpacing: 2.5,
+              decoration: TextDecoration.none,
             ),
           ),
         ),
@@ -382,6 +378,7 @@ class _AppHomeState extends State<_AppHome> with TickerProviderStateMixin {
           fontSize: 21,
           fontWeight: FontWeight.w600,
           color: Colors.white.withValues(alpha: 0.72),
+          decoration: TextDecoration.none,
         ),
       ),
     );

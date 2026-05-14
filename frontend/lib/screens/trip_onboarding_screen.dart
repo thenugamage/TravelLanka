@@ -1,4 +1,3 @@
-import 'dart:ui';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import '../services/api_service.dart';
@@ -252,6 +251,26 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sPlaceType:      return 'Select at least one option.';
       default:               return 'Please complete this step.';
     }
+  }
+
+  // Steps that are preference-only and not strictly required by the CSP engine
+  static const _kSkippableSteps = {
+    _sInterests, _sTravelStyle, _sAccommodation,
+    _sTransport, _sVehicleDetails, _sFood,
+  };
+
+  bool get _canSkip => _kSkippableSteps.contains(_currentStep);
+
+  void _skipStep() {
+    final idx = _currentVisibleIndex;
+    if (idx == _totalVisibleSteps - 1) {
+      _generateAndLaunch();
+      return;
+    }
+    setState(() {
+      _goingForward = true;
+      _currentStep  = _visibleSteps[idx + 1];
+    });
   }
 
   // ── Navigation ─────────────────────────────────────────────────────────────
@@ -521,6 +540,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
                   ),
                 ),
                 _buildNextBtn(),
+                if (_canSkip) _buildSkipBtn(),
                 _buildBackBtn(),
                 const SizedBox(height: 20),
               ],
@@ -531,15 +551,22 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     );
   }
 
-  Widget _buildBg() => Container(
-        decoration: const BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topCenter,
-            end: Alignment.bottomCenter,
-            colors: [Color(0xFF1A2340), Color(0xFF0E1320)],
-            stops: [0.0, 0.55],
+  Widget _buildBg() => Stack(
+        fit: StackFit.expand,
+        children: [
+          Image.asset('assets/images/questioneris-bg.png', fit: BoxFit.cover),
+          Container(color: const Color(0x77000000)),
+          Container(
+            decoration: const BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topCenter,
+                end: Alignment.bottomCenter,
+                colors: [Color(0x44E0ECFF), Color(0x7733A1FD)],
+                stops: [0.5, 1.0],
+              ),
+            ),
           ),
-        ),
+        ],
       );
 
   // ── Top bar ────────────────────────────────────────────────────────────────
@@ -550,24 +577,24 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       child: Row(children: [
         Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           const Text('Plan Your Trip',
-              style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 15, fontWeight: FontWeight.w700)),
+              style: TextStyle(color: Color(0xFF000000), fontSize: 15, fontWeight: FontWeight.w700)),
           Text(
             'Step ${_currentVisibleIndex + 1} of $_totalVisibleSteps',
-            style: const TextStyle(color: Color(0xFF777777), fontSize: 11),
+            style: const TextStyle(color: Color(0xFF333333), fontSize: 13, fontWeight: FontWeight.w700),
           ),
         ])),
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
           decoration: BoxDecoration(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.09),
+            color: const Color(0xFF1A4DAB),
             borderRadius: BorderRadius.circular(20),
-            border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.30)),
+            border: Border.all(color: const Color(0xFF2176FF)),
           ),
           child: const Row(mainAxisSize: MainAxisSize.min, children: [
-            Icon(Icons.auto_awesome, color: Color(0xFF33A1FD), size: 12),
+            Icon(Icons.auto_awesome, color: Colors.white, size: 12),
             SizedBox(width: 4),
             Text('AI Powered',
-                style: TextStyle(color: Color(0xFF33A1FD), fontSize: 10, fontWeight: FontWeight.w600)),
+                style: TextStyle(color: Colors.white, fontSize: 10, fontWeight: FontWeight.w600)),
           ]),
         ),
       ]),
@@ -614,12 +641,12 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
           children: [
             Text(_motivText,
                 style: const TextStyle(
-                    color: Color(0xFF33A1FD), fontSize: 11,
-                    fontWeight: FontWeight.w600, letterSpacing: 0.2)),
+                    color: Color(0xFFFFFFFF), fontSize: 17,
+                    fontWeight: FontWeight.w800, letterSpacing: 0.2)),
             const SizedBox(height: 5),
             Text(_stepTitle,
                 style: const TextStyle(
-                    color: Color(0xFFFDFFFC), fontSize: 20,
+                    color: Color(0xFF000000), fontSize: 20,
                     fontWeight: FontWeight.w800, height: 1.2)),
             const SizedBox(height: 16),
           ],
@@ -1055,12 +1082,13 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               duration: const Duration(milliseconds: 170),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
               decoration: BoxDecoration(
-                color: sel ? const Color(0xFF2176FF).withValues(alpha: 0.18) : const Color(0xFF1A2035),
+                color: sel ? const Color(0xFF2176FF).withValues(alpha: 0.28) : const Color(0xFF141E2A),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: sel ? const Color(0xFF2176FF) : const Color(0xFF252D40),
-                  width: sel ? 1.5 : 1,
+                  color: sel ? const Color(0xFF2176FF) : const Color(0xFF2E3A50),
+                  width: sel ? 2.0 : 1,
                 ),
+                boxShadow: sel ? [BoxShadow(color: const Color(0xFF2176FF).withValues(alpha: 0.40), blurRadius: 14, spreadRadius: 1)] : [],
               ),
               child: Column(children: [
                 Text(r.$2, style: TextStyle(
@@ -1100,14 +1128,14 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
           padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 13),
           decoration: BoxDecoration(
             color: _locationDetected
-                ? const Color(0xFF40C9A2).withValues(alpha: 0.10)
-                : const Color(0xFF40C9A2).withValues(alpha: 0.06),
+                ? const Color(0xFF1A3530)
+                : const Color(0xFF141E2A),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
               color: _locationDetected
                   ? const Color(0xFF40C9A2)
-                  : const Color(0xFF40C9A2).withValues(alpha: 0.38),
-              width: _locationDetected ? 1.5 : 1,
+                  : const Color(0xFF40C9A2).withValues(alpha: 0.65),
+              width: _locationDetected ? 1.5 : 1.2,
             ),
           ),
           child: Row(children: [
@@ -1141,13 +1169,13 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
           decoration: BoxDecoration(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.07),
+            color: const Color(0xFF141E2A),
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.25)),
+            border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.55)),
           ),
           child: const Text(
             'No location selected yet — tap above or pick a city below',
-            style: TextStyle(color: Color(0xFF6688AA), fontSize: 11),
+            style: TextStyle(color: Color(0xFFAABBCC), fontSize: 11),
             textAlign: TextAlign.center,
           ),
         ),
@@ -1173,23 +1201,23 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               duration: const Duration(milliseconds: 170),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: sel ? const Color(0xFF2176FF).withValues(alpha: 0.16) : const Color(0xFF1A2035),
+                color: sel ? const Color(0xFF1A3060) : const Color(0xFF141E2A),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: sel ? const Color(0xFF2176FF) : const Color(0xFF252D40),
+                  color: sel ? const Color(0xFF2176FF) : const Color(0xFF2E3A50),
                   width: sel ? 1.5 : 1,
                 ),
               ),
               child: Row(children: [
                 Icon(
                   sel ? Icons.location_on : Icons.location_on_outlined,
-                  color: sel ? const Color(0xFF33A1FD) : const Color(0xFF555566), size: 14,
+                  color: sel ? const Color(0xFF33A1FD) : const Color(0xFF7A8FAA), size: 14,
                 ),
                 const SizedBox(width: 6),
                 Expanded(child: Text(loc,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
-                      color: sel ? const Color(0xFFFDFFFC) : const Color(0xFFAAAAAA),
+                      color: sel ? const Color(0xFFFDFFFC) : const Color(0xFFDDDDDD),
                       fontSize: 12, fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
                     ))),
               ]),
@@ -1240,8 +1268,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       ('Highlands & Peaks', '⛰️', 'Horton Plains, Adam\'s Peak',      Color(0xFF40C9A2)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Select all regions you\'d like to visit',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Select all regions you\'d like to visit',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
       const SizedBox(height: 12),
       ...regions.map((r) {
         final sel = _destinationRegions.contains(r.$1);
@@ -1254,25 +1292,25 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.all(14),
             decoration: BoxDecoration(
-              color: sel ? r.$4.withValues(alpha: 0.10) : const Color(0xFF1A2035),
+              color: sel ? r.$4.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(
-                color: sel ? r.$4 : const Color(0xFF252D40), width: sel ? 1.5 : 1,
+                color: sel ? r.$4 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1,
               ),
-              boxShadow: sel ? [BoxShadow(color: r.$4.withValues(alpha: 0.18), blurRadius: 10)] : [],
+              boxShadow: sel ? [BoxShadow(color: r.$4.withValues(alpha: 0.35), blurRadius: 14, spreadRadius: 1)] : [],
             ),
             child: Row(children: [
               Text(r.$2, style: const TextStyle(fontSize: 24)),
               const SizedBox(width: 12),
               Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
                 Text(r.$1, style: TextStyle(
-                  color: sel ? const Color(0xFFFDFFFC) : const Color(0xFFCCCCCC),
+                  color: sel ? const Color(0xFFFFFFFF) : const Color(0xFFCCCCCC),
                   fontSize: 13, fontWeight: FontWeight.w700,
                 )),
                 const SizedBox(height: 2),
                 Text(r.$3, style: TextStyle(
-                  color: sel ? r.$4.withValues(alpha: 0.85) : const Color(0xFF555555),
-                  fontSize: 11,
+                  color: sel ? r.$4 : const Color(0xFF7A8899),
+                  fontSize: 11, fontWeight: sel ? FontWeight.w600 : FontWeight.normal,
                 )),
               ])),
               _checkCircle(sel, r.$4),
@@ -1351,12 +1389,13 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               duration: const Duration(milliseconds: 170),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
               decoration: BoxDecoration(
-                color: sel ? const Color(0xFF40C9A2).withValues(alpha: 0.14) : const Color(0xFF1A2035),
+                color: sel ? const Color(0xFF40C9A2).withValues(alpha: 0.28) : const Color(0xFF141E2A),
                 borderRadius: BorderRadius.circular(12),
                 border: Border.all(
-                  color: sel ? const Color(0xFF40C9A2) : const Color(0xFF252D40),
-                  width: sel ? 1.5 : 1,
+                  color: sel ? const Color(0xFF40C9A2) : const Color(0xFF2E3A50),
+                  width: sel ? 2.0 : 1,
                 ),
+                boxShadow: sel ? [BoxShadow(color: const Color(0xFF40C9A2).withValues(alpha: 0.40), blurRadius: 14, spreadRadius: 1)] : [],
               ),
               child: Row(children: [
                 Icon(
@@ -1416,10 +1455,10 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             duration: const Duration(milliseconds: 170),
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
-              color: sel ? o.$3.withValues(alpha: 0.13) : const Color(0xFF1A2035),
+              color: sel ? o.$3.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: sel ? o.$3 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
-              boxShadow: sel ? [BoxShadow(color: o.$3.withValues(alpha: 0.18), blurRadius: 8)] : [],
+              border: Border.all(color: sel ? o.$3 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1),
+              boxShadow: sel ? [BoxShadow(color: o.$3.withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1)] : [],
             ),
             child: Row(children: [
               Text(o.$2, style: const TextStyle(fontSize: 18)),
@@ -1436,8 +1475,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Select all that apply',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Select all that apply',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
       const SizedBox(height: 10),
       _sectionLabel('🌍 Nature & Outdoors'),
       const SizedBox(height: 8),
@@ -1470,10 +1519,10 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             margin: const EdgeInsets.only(bottom: 12),
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: sel ? o.$5.withValues(alpha: 0.11) : const Color(0xFF1A2035),
+              color: sel ? o.$5.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(18),
-              border: Border.all(color: sel ? o.$5 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
-              boxShadow: sel ? [BoxShadow(color: o.$5.withValues(alpha: 0.18), blurRadius: 14)] : [],
+              border: Border.all(color: sel ? o.$5 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1),
+              boxShadow: sel ? [BoxShadow(color: o.$5.withValues(alpha: 0.45), blurRadius: 18, spreadRadius: 1)] : [],
             ),
             child: Row(children: [
               Container(
@@ -1522,8 +1571,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       ('Apartment',     '🏢', 'Self-catering, home-like comfort',           Color(0xFF888888)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Select all types you\'d consider',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Select all types you\'d consider',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
       const SizedBox(height: 12),
       ...opts.map((o) {
         final sel = _accommodationTypes.contains(o.$1);
@@ -1534,10 +1593,10 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: sel ? o.$4.withValues(alpha: 0.10) : const Color(0xFF1A2035),
+              color: sel ? o.$4.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(15),
-              border: Border.all(color: sel ? o.$4 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
-              boxShadow: sel ? [BoxShadow(color: o.$4.withValues(alpha: 0.15), blurRadius: 10)] : [],
+              border: Border.all(color: sel ? o.$4 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1),
+              boxShadow: sel ? [BoxShadow(color: o.$4.withValues(alpha: 0.45), blurRadius: 16, spreadRadius: 1)] : [],
             ),
             child: Row(children: [
               Text(o.$2, style: const TextStyle(fontSize: 24)),
@@ -1574,8 +1633,18 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       ('Ridehail','🚕', 'App-based taxi (PickMe / Uber)',         null,                Color(0xFFE040FB)),
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text('Select all that apply',
-          style: TextStyle(color: Color(0xFF777777), fontSize: 12)),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Select all that apply',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
+      ),
       const SizedBox(height: 12),
       ...opts.map((o) {
         final sel = _transportPrefs.contains(o.$1);
@@ -1586,9 +1655,10 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: sel ? o.$5.withValues(alpha: 0.10) : const Color(0xFF1A2035),
+              color: sel ? o.$5.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: sel ? o.$5 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
+              border: Border.all(color: sel ? o.$5 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1),
+              boxShadow: sel ? [BoxShadow(color: o.$5.withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1)] : [],
             ),
             child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
               Row(children: [
@@ -1667,12 +1737,13 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
           duration: const Duration(milliseconds: 170),
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
           decoration: BoxDecoration(
-            color: sel ? const Color(0xFFFF8C42).withValues(alpha: 0.14) : const Color(0xFF1A2035),
+            color: sel ? const Color(0xFFFF8C42).withValues(alpha: 0.28) : const Color(0xFF141E2A),
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: sel ? const Color(0xFFFF8C42) : const Color(0xFF252D40),
-              width: sel ? 1.5 : 1,
+              color: sel ? const Color(0xFFFF8C42) : const Color(0xFF2E3A50),
+              width: sel ? 2.0 : 1,
             ),
+            boxShadow: sel ? [BoxShadow(color: const Color(0xFFFF8C42).withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1)] : [],
           ),
           child: Column(mainAxisSize: MainAxisSize.min, children: [
             Text(emoji, style: const TextStyle(fontSize: 22)),
@@ -1726,9 +1797,10 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             margin: const EdgeInsets.only(bottom: 10),
             padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
             decoration: BoxDecoration(
-              color: sel ? f.$4.withValues(alpha: 0.10) : const Color(0xFF1A2035),
+              color: sel ? f.$4.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: sel ? f.$4 : const Color(0xFF252D40), width: sel ? 1.5 : 1),
+              border: Border.all(color: sel ? f.$4 : const Color(0xFF2E3A50), width: sel ? 2.0 : 1),
+              boxShadow: sel ? [BoxShadow(color: f.$4.withValues(alpha: 0.45), blurRadius: 14, spreadRadius: 1)] : [],
             ),
             child: Row(children: [
               Text(f.$2, style: const TextStyle(fontSize: 22)),
@@ -1793,12 +1865,13 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
             duration: const Duration(milliseconds: 170),
             padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
             decoration: BoxDecoration(
-              color: sel ? o.$3.withValues(alpha: 0.12) : const Color(0xFF1A2035),
+              color: sel ? o.$3.withValues(alpha: 0.28) : const Color(0xFF141E2A),
               borderRadius: BorderRadius.circular(20),
               border: Border.all(
-                color: sel ? o.$3 : const Color(0xFF252D40),
-                width: sel ? 1.5 : 1,
+                color: sel ? o.$3 : const Color(0xFF2E3A50),
+                width: sel ? 2.0 : 1,
               ),
+              boxShadow: sel ? [BoxShadow(color: o.$3.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)] : [],
             ),
             child: Row(mainAxisSize: MainAxisSize.min, children: [
               Text(o.$2, style: const TextStyle(fontSize: 16)),
@@ -1815,25 +1888,33 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     );
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text(
-        'Select everything that interests you',
-        style: TextStyle(color: Color(0xFF777777), fontSize: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Select everything that interests you',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
       ),
       const SizedBox(height: 10),
       // DB note — shows the user the data they'll benefit from
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFFFFBE0B).withValues(alpha: 0.07),
+          color: const Color(0xFF1E1A0A),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFFFFBE0B).withValues(alpha: 0.28)),
+          border: Border.all(color: const Color(0xFFFFBE0B).withValues(alpha: 0.65)),
         ),
         child: Row(children: [
           const Icon(Icons.restaurant_outlined, color: Color(0xFFFFBE0B), size: 14),
           const SizedBox(width: 8),
           const Expanded(child: Text(
             'Over 1,200 restaurants, cafés, bakeries & bars across Sri Lanka are in our database — nearby options will appear on your Nearby screen.',
-            style: TextStyle(color: Color(0xFFAA9940), fontSize: 11, height: 1.4),
+            style: TextStyle(color: Color(0xFFDDCC88), fontSize: 11, height: 1.4),
           )),
         ]),
       ),
@@ -1926,25 +2007,33 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     ];
 
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const Text(
-        'Choose the attraction types you\'d like in your itinerary. Select all that apply.',
-        style: TextStyle(color: Color(0xFF777777), fontSize: 12),
+      Container(
+        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+        decoration: BoxDecoration(
+          color: const Color(0xFF141E2A),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF2E3A50)),
+        ),
+        child: const Text(
+          'Choose the attraction types you\'d like in your itinerary. Select all that apply.',
+          style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 13, fontWeight: FontWeight.w600),
+        ),
       ),
       const SizedBox(height: 10),
       // DB context note
       Container(
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
-          color: const Color(0xFF2176FF).withValues(alpha: 0.07),
+          color: const Color(0xFF0D1829),
           borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.25)),
+          border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.65)),
         ),
         child: Row(children: [
           const Icon(Icons.place_outlined, color: Color(0xFF33A1FD), size: 14),
           const SizedBox(width: 8),
           const Expanded(child: Text(
             '711 attractions & 554 parks collected across Sri Lanka — your picks will appear on your Nearby screen too.',
-            style: TextStyle(color: Color(0xFF6688AA), fontSize: 11, height: 1.4),
+            style: TextStyle(color: Color(0xFFAABBDD), fontSize: 11, height: 1.4),
           )),
         ]),
       ),
@@ -1961,14 +2050,14 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               duration: const Duration(milliseconds: 170),
               padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
               decoration: BoxDecoration(
-                color: sel ? o.$4.withValues(alpha: 0.13) : const Color(0xFF1A2035),
+                color: sel ? o.$4.withValues(alpha: 0.28) : const Color(0xFF141E2A),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: sel ? o.$4 : const Color(0xFF252D40),
-                  width: sel ? 1.5 : 1,
+                  color: sel ? o.$4 : const Color(0xFF2E3A50),
+                  width: sel ? 2.0 : 1,
                 ),
                 boxShadow: sel
-                    ? [BoxShadow(color: o.$4.withValues(alpha: 0.18), blurRadius: 8)]
+                    ? [BoxShadow(color: o.$4.withValues(alpha: 0.45), blurRadius: 12, spreadRadius: 1)]
                     : [],
               ),
               child: Row(mainAxisSize: MainAxisSize.min, children: [
@@ -2032,11 +2121,15 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
                         : [const Color(0xFF2176FF), const Color(0xFF33A1FD)],
                     begin: Alignment.centerLeft, end: Alignment.centerRight,
                   )
-                : LinearGradient(colors: [
-                    const Color(0xFF2176FF).withValues(alpha: 0.28),
-                    const Color(0xFF33A1FD).withValues(alpha: 0.28),
+                : const LinearGradient(colors: [
+                    Color(0xFF2176FF),
+                    Color(0xFF33A1FD),
                   ]),
             borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.35),
+              width: 1.5,
+            ),
             boxShadow: _canGoNext ? [BoxShadow(
               color: (isLast ? const Color(0xFF40C9A2) : const Color(0xFF2176FF)).withValues(alpha: 0.38),
               blurRadius: 16, offset: const Offset(0, 6),
@@ -2061,42 +2154,69 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     );
   }
 
+  Widget _buildSkipBtn() {
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 2, 16, 0),
+      child: GestureDetector(
+        onTap: _skipStep,
+        child: Container(
+          width: double.infinity,
+          height: 42,
+          decoration: BoxDecoration(
+            color: const Color(0xFF1E2535),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(color: const Color(0xFF4A5570), width: 1.2),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.skip_next_outlined, color: Color(0xFFBBBBCC), size: 16),
+              SizedBox(width: 6),
+              Text(
+                'Skip',
+                style: TextStyle(
+                  color: Color(0xFFBBBBCC),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Widget _buildBackBtn() {
     return Padding(
       padding: const EdgeInsets.fromLTRB(16, 4, 16, 0),
       child: GestureDetector(
         onTap: _goPrev,
-        child: ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-            child: Container(
-              width: double.infinity,
-              height: 46,
-              decoration: BoxDecoration(
-                color: const Color(0xFF141115).withValues(alpha: 0.75),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(
-                  color: const Color(0xFF2A2A3A),
-                  width: 1,
+        child: Container(
+          width: double.infinity,
+          height: 46,
+          decoration: BoxDecoration(
+            color: const Color(0xFF141115),
+            borderRadius: BorderRadius.circular(16),
+            border: Border.all(
+              color: const Color(0xFF2A2A3A),
+              width: 1,
+            ),
+          ),
+          child: const Row(
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Icon(Icons.arrow_back, color: Color(0xFFBBBBCC), size: 16),
+              SizedBox(width: 8),
+              Text(
+                'Back',
+                style: TextStyle(
+                  color: Color(0xFFBBBBCC),
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
                 ),
               ),
-              child: const Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  Icon(Icons.arrow_back, color: Color(0xFFBBBBCC), size: 16),
-                  SizedBox(width: 8),
-                  Text(
-                    'Back',
-                    style: TextStyle(
-                      color: Color(0xFFBBBBCC),
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            ],
           ),
         ),
       ),
@@ -2142,7 +2262,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               const Text(
                 'Optimizing your itinerary using our\nAI-powered planning engine...',
                 textAlign: TextAlign.center,
-                style: TextStyle(color: Color(0xFF888888), fontSize: 14, height: 1.5),
+                style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 14, height: 1.5),
               ),
               const SizedBox(height: 36),
               _buildDots(),
@@ -2240,15 +2360,15 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: const Color(0xFF2176FF).withValues(alpha: 0.09),
+        color: const Color(0xFF0D1829),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.32)),
+        border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.70)),
       ),
       child: Row(mainAxisSize: MainAxisSize.min, children: [
         Icon(icon, color: const Color(0xFF33A1FD), size: 12),
         const SizedBox(width: 5),
         Text(label, style: const TextStyle(
-            color: Color(0xFF33A1FD), fontSize: 11, fontWeight: FontWeight.w600)),
+            color: Color(0xFFAAD4FF), fontSize: 11, fontWeight: FontWeight.w600)),
       ]),
     );
   }
@@ -2304,7 +2424,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       padding: const EdgeInsets.only(bottom: 10),
       child: Text(label,
           style: const TextStyle(
-              color: Color(0xFFCCCCCC), fontSize: 12,
+              color: Color(0xFF000000), fontSize: 12,
               fontWeight: FontWeight.w700, letterSpacing: 0.6)),
     );
   }

@@ -101,11 +101,33 @@ class NewsScreen extends StatelessWidget {
               color: const Color(0xFF2176FF).withValues(alpha: 0.2)),
         ),
       ),
-      body: ListView.separated(
-        padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
-        itemCount: _items.length,
-        separatorBuilder: (_, _) => const SizedBox(height: 12),
-        itemBuilder: (_, i) => _buildCard(_items[i]),
+      body: Stack(
+        children: [
+          Positioned.fill(
+            child: Image.asset(
+              'assets/images/other-fuctions-screen-bg.png',
+              fit: BoxFit.cover,
+            ),
+          ),
+          Positioned.fill(
+            child: Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [Color(0x66E0ECFF), Color(0x9933A1FD)],
+                  stops: [0.5, 1.0],
+                ),
+              ),
+            ),
+          ),
+          ListView.separated(
+            padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+            itemCount: _items.length,
+            separatorBuilder: (_, _) => const SizedBox(height: 12),
+            itemBuilder: (_, i) => _buildCard(_items[i]),
+          ),
+        ],
       ),
     );
   }

@@ -225,6 +225,44 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  /// GET /itinerary/active  →  active session map, or null if none exists
+  static Future<Map<String, dynamic>?> getActiveTrip({
+    required String token,
+  }) async {
+    final res = await http
+        .get(
+          Uri.parse('$_base/itinerary/active'),
+          headers: _authHeaders(token),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode == 404) return null;
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// PUT /itinerary/active  →  upsert the user's active trip session
+  static Future<void> saveActiveTrip({
+    required Map<String, dynamic> data,
+    required String token,
+  }) async {
+    await http
+        .put(
+          Uri.parse('$_base/itinerary/active'),
+          headers: _authHeaders(token),
+          body: jsonEncode(data),
+        )
+        .timeout(const Duration(seconds: 15));
+  }
+
+  /// DELETE /itinerary/active  →  mark active trip as completed / cleared
+  static Future<void> clearActiveTrip({required String token}) async {
+    await http
+        .delete(
+          Uri.parse('$_base/itinerary/active'),
+          headers: _authHeaders(token),
+        )
+        .timeout(const Duration(seconds: 10));
+  }
+
   /// GET /itinerary/saved  →  `List<SavedItinerarySummary>`
   static Future<List<dynamic>> getSavedItineraries({String? token}) async {
     final res = await http
