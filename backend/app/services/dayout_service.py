@@ -9,6 +9,7 @@ from sqlalchemy.orm import Session
 
 from app.models.destination import Destination
 from app.schemas.dayout import DayOutPlan, DayOutProfile, DayOutTimeSlot
+from app.services.weather_service import get_weather, is_outdoor_friendly
 
 logger = logging.getLogger(__name__)
 
@@ -123,7 +124,23 @@ def generate_dayout_plan(db: Session, profile: DayOutProfile) -> Optional[DayOut
                 "alternatives": [],
             }
 
-    plan_dict = generate_dayout_plan_text(profile.model_dump(), dest_context)
+    # ── Live weather check ────────────────────────────────────────────────────
+    lat = dest_context.get("lat")
+    lng = dest_context.get("lng")
+    weather_dict: Optional[dict] = None
+    weather_warning: Optional[str] = None
+
+    if lat and lng:
+        weather_dict = get_weather(float(lat), float(lng))
+        if weather_dict and not is_outdoor_friendly(weather_dict):
+            condition = weather_dict.get("condition", "adverse weather")
+            dest_name = dest_context.get("name", "your destination")
+            weather_warning = (
+                f"⚠️ Weather alert: {condition} expected in {dest_name}. "
+                "Indoor venues and covered activities have been prioritised in your plan."
+            )
+
+    plan_dict = generate_dayout_plan_text(profile.model_dump(), dest_context, weather=weather_dict)
     if not plan_dict:
         logger.warning("Gemini returned no day-out plan")
         return None
@@ -167,6 +184,7 @@ def generate_dayout_plan(db: Session, profile: DayOutProfile) -> Optional[DayOut
             total_per_person_lkr=float(plan_dict.get("total_per_person_lkr") or 0),
             best_for=plan_dict.get("best_for", ""),
             weather_note=plan_dict.get("weather_note"),
+            weather_warning=weather_warning,
         )
     except Exception as e:
         logger.error("Failed to build DayOutPlan: %s", e, exc_info=True)

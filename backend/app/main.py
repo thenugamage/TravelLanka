@@ -17,6 +17,7 @@ from app.routers.places import router as places_router
 from app.routers.laptop_location import router as laptop_location_router
 from app.admin_panel.router import router as admin_router
 from app.routers.poi import router as poi_router
+from app.routers.news import router as news_router
 
 # Import models for table registration
 from app.models.destination import Destination  # noqa: F401
@@ -55,6 +56,7 @@ app.include_router(laptop_location_router)
 app.include_router(auth_router, prefix="/auth", tags=["auth"])
 app.include_router(admin_router)
 app.include_router(poi_router)
+app.include_router(news_router)
 
 
 def _run_enrichment() -> None:

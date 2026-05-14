@@ -8,6 +8,7 @@ from pydantic import BaseModel, Field
 from google import genai
 from app.core.config import GEMINI_API_KEY, GEMINI_MODEL
 from app.schemas.itinerary import UserProfile
+from app.services.weather_service import is_outdoor_friendly
 
 logger = logging.getLogger(__name__)
 
@@ -574,6 +575,7 @@ def extract_dayout_profile(
 def generate_dayout_plan_text(
     profile: Dict[str, Any],
     dest_context: Dict[str, Any],
+    weather: Optional[dict] = None,
 ) -> Optional[Dict[str, Any]]:
     """
     Generate a complete day-out plan using Gemini.
@@ -611,6 +613,20 @@ def generate_dayout_plan_text(
         else f"User is already in {start}, no travel needed."
     )
 
+    # Live weather context
+    if weather:
+        condition = weather.get("condition", "Unknown")
+        temp = weather.get("temperature")
+        humidity = weather.get("humidity")
+        outdoor_ok = is_outdoor_friendly(weather)
+        weather_note_line = (
+            f"LIVE WEATHER: {condition}, {temp}°C, humidity {humidity}%. "
+            + ("Outdoor activities are suitable." if outdoor_ok
+               else "IMPORTANT: Prioritise INDOOR activities — outdoor conditions are unsuitable.")
+        )
+    else:
+        weather_note_line = ""
+
     prompt = (
         "You are TravelLanka, an expert Sri Lanka day-trip planner.\n"
         f"Plan a perfect {duration_label} day out to {destination} ({region}, tags: {tags}).\n"
@@ -618,6 +634,7 @@ def generate_dayout_plan_text(
         f"{start_note}\n"
         f"Transport mode: {transport}. Group: {group_size} people{kids_note}.\n"
         f"Budget per person: LKR {budget_pp:,.0f}. Interests: {interests or 'general sightseeing'}.\n"
+        f"{weather_note_line}\n"
         f"{alt_note}\n\n"
         "Return ONLY a JSON object with exactly these keys:\n"
         '  "destination": the final chosen destination name\n'
@@ -703,3 +720,68 @@ def generate_place_description(name: str, tags: str, region: str) -> Dict[str, s
         return None
 
     return _gemini(_call, None) or fallback
+
+
+# ── Day Out modification intent ───────────────────────────────────────────────
+
+class _DayOutModIntent(BaseModel):
+    needs_replan: bool = Field(
+        description=(
+            "True if the user wants to CHANGE plan details such as destination, budget, "
+            "duration, transport mode, activities, or group size. "
+            "False if the user is just asking a question or chatting."
+        )
+    )
+    reply: str = Field(
+        description=(
+            "If needs_replan=True: a brief warm acknowledgement of the change "
+            "(e.g. 'Got it! Updating your plan now...'). "
+            "If needs_replan=False: a helpful answer to the user's question."
+        )
+    )
+
+
+def extract_dayout_modification_intent(
+    user_message: str,
+    chat_history: List[Dict[str, str]],
+) -> _DayOutModIntent:
+    """
+    Decides whether the user's message requires regenerating the day plan or
+    is just a question/comment. Falls back to needs_replan=True on any error.
+    """
+    if not GEMINI_API_KEY:
+        return _DayOutModIntent(needs_replan=True, reply="Updating your plan...")
+
+    client = genai.Client(api_key=GEMINI_API_KEY)
+    history_text = "\n".join(
+        f"{m['role'].upper()}: {m['content']}" for m in chat_history[-6:]
+    )
+
+    prompt = (
+        "You are TravelLanka's Day Out Planner. The user already has a day plan for Sri Lanka.\n"
+        f"RECENT CHAT:\n{history_text}\n\n"
+        f"NEW USER MESSAGE: \"{user_message}\"\n\n"
+        "Decide: is the user asking to CHANGE the plan (new destination, different budget, "
+        "different duration, different transport, different activities, change group size, "
+        "different interests, indoor vs outdoor, etc.)?\n"
+        "Or are they just ASKING A QUESTION or CHATTING "
+        "(e.g. 'is it expensive?', 'what should I wear?', 'sounds great!')?\n\n"
+        "Set needs_replan=true ONLY for actual plan change requests.\n"
+        "If needs_replan=true: reply must be a brief friendly acknowledgement.\n"
+        "If needs_replan=false: reply must answer their question helpfully (1-3 sentences)."
+    )
+
+    def _call():
+        response = client.models.generate_content(
+            model=GEMINI_MODEL,
+            contents=prompt,
+            config={
+                "response_mime_type": "application/json",
+                "response_schema": _DayOutModIntent,
+            },
+        )
+        return response.parsed if response.parsed else None
+
+    return _gemini(_call, None) or _DayOutModIntent(
+        needs_replan=True, reply="Updating your plan..."
+    )

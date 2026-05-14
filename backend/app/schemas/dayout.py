@@ -43,6 +43,7 @@ class DayOutPlan(BaseModel):
     total_per_person_lkr: float
     best_for: str
     weather_note: Optional[str] = None
+    weather_warning: Optional[str] = None
 
 
 class DayOutChatMessage(BaseModel):

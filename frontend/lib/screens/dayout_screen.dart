@@ -24,7 +24,16 @@ class _Message {
 // ── Screen ────────────────────────────────────────────────────────────────────
 
 class DayOutScreen extends StatefulWidget {
-  const DayOutScreen({super.key});
+  final Map<String, dynamic>? initialPlan;
+  final Map<String, dynamic>? initialProfile;
+  final String? initialWelcomeMessage;
+
+  const DayOutScreen({
+    super.key,
+    this.initialPlan,
+    this.initialProfile,
+    this.initialWelcomeMessage,
+  });
 
   @override
   State<DayOutScreen> createState() => _DayOutScreenState();
@@ -51,7 +60,32 @@ class _DayOutScreenState extends State<DayOutScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-    _loadUserAndGreet();
+
+    if (widget.initialPlan != null) {
+      _currentPlan = widget.initialPlan;
+      _profile = widget.initialProfile;
+      _loadUserAndShowInitialPlan();
+    } else {
+      _loadUserAndGreet();
+    }
+  }
+
+  Future<void> _loadUserAndShowInitialPlan() async {
+    final name = await AuthService.getUserName();
+    final firstName = name.split(' ').first;
+    if (!mounted) return;
+    setState(() => _userName = firstName);
+
+    final welcome = widget.initialWelcomeMessage ??
+        "Your day out plan is ready, $firstName! "
+        "Feel free to ask me to adjust any part of it — destination, duration, budget, or activities.";
+
+    _addBotMessage(welcome, plan: _currentPlan);
+
+    final weatherWarning = _currentPlan?['weather_warning'] as String?;
+    if (weatherWarning != null) {
+      _addBotMessage(weatherWarning);
+    }
   }
 
   Future<void> _loadUserAndGreet() async {

@@ -5,16 +5,15 @@ import 'package:google_fonts/google_fonts.dart';
 import '../l10n/app_localizations.dart';
 import '../services/auth_service.dart';
 import '../services/location_service.dart';
+import '../widgets/tourism_news_carousel.dart';
 import 'chat_screen.dart';
-import 'dayout_screen.dart';
+import 'dayout_onboarding_screen.dart';
 import 'explore_screen.dart';
-import 'nearby_screen.dart';
 import 'news_screen.dart';
 import 'trip_onboarding_screen.dart';
 import 'profile_screen.dart';
 import 'rules_screen.dart';
 import 'saved_trips_screen.dart';
-import 'smart_planner_screen.dart';
 import 'weather_screen.dart';
 import 'distance_calculator_screen.dart';
 
@@ -67,7 +66,7 @@ class _HomeScreenState extends State<HomeScreen> {
   Widget build(BuildContext context) {
     return Scaffold(
       key: _scaffoldKey,
-      backgroundColor: const Color(0xFF141115),
+      backgroundColor: const Color(0xFF9EC8DB),
       drawer: _buildDrawer(),
       body: Stack(
         children: [
@@ -204,7 +203,7 @@ class _HomeScreenState extends State<HomeScreen> {
                   color: const Color(0xFFFF8C42),
                   onTap: () {
                     Navigator.pop(context);
-                    _push(const DayOutScreen());
+                    _push(const DayOutOnboardingScreen());
                   },
                 ),
                 _drawerItem(
@@ -326,24 +325,41 @@ class _HomeScreenState extends State<HomeScreen> {
   // ── Background ───────────────────────────────────────────────────────────
 
   Widget _buildBackground() {
-    return Container(
-      decoration: const BoxDecoration(
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [Color(0xFF1A2340), Color(0xFF141115)],
-          stops: [0.0, 0.45],
+    return Stack(
+      fit: StackFit.expand,
+      children: [
+        // Full-page sky / landscape photo
+        Image.asset(
+          'assets/images/signin-bg.png',
+          fit: BoxFit.cover,
+          alignment: Alignment.topCenter,
+          errorBuilder: (_, _, _) =>
+              const ColoredBox(color: Color(0xFF9EC8DB)),
         ),
-      ),
+        // Subtle gradient — keeps the bright sky feel while ensuring
+        // card text stays legible at the bottom of the scroll area.
+        Container(
+          decoration: const BoxDecoration(
+            gradient: LinearGradient(
+              begin: Alignment.topCenter,
+              end: Alignment.bottomCenter,
+              colors: [
+                Color(0x00000000), // fully transparent at top
+                Color(0x40000000), // 25 % dark at bottom
+              ],
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildContent() {
     return Column(
       children: [
-        const SizedBox(height: 16),
+        const SizedBox(height: 12),
         _buildHeader(),
-        const SizedBox(height: 18),
+        const SizedBox(height: 14),
         Expanded(child: _buildBody()),
       ],
     );
@@ -421,38 +437,13 @@ class _HomeScreenState extends State<HomeScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildWelcomeCard(),
-          const SizedBox(height: 12),
-          _buildLocationCard(),
+          _buildWelcomeBanner(),
           const SizedBox(height: 14),
-
-          // ── PRIMARY HERO: AI Travel Planner ─────────────────────────────
+          _buildTwoCardRow(),
+          const SizedBox(height: 14),
           _buildAiHeroCard(),
-
-          const SizedBox(height: 10),
-
-          // ── Secondary: Day Out ───────────────────────────────────────────
-          _buildSecondaryHero(
-            icon: Icons.wb_sunny_outlined,
-            title: loc.planADayOut,
-            subtitle: 'Quick local adventure',
-            gradientColors: const [Color(0xFF3A1C08), Color(0xFF1E0E00)],
-            borderColor: const Color(0xFFFF8C42),
-            iconColor: const Color(0xFFFF8C42),
-            onTap: () => _push(const DayOutScreen()),
-          ),
-
-          const SizedBox(height: 10),
-
-          // ── Smart Day Planner strip ─────────────────────────────────────
-          _buildSecondaryStrip(
-            icon: Icons.auto_awesome,
-            label: loc.smartDayPlanner,
-            sublabel: 'Weather-aware plan with real-time places',
-            color: const Color(0xFF33A1FD),
-            onTap: () => _push(const SmartPlannerScreen()),
-          ),
-
+          const SizedBox(height: 18),
+          const TourismNewsCarousel(),
           const SizedBox(height: 18),
           Text(
             loc.quickActions.toUpperCase(),
@@ -471,342 +462,125 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ── Welcome card ─────────────────────────────────────────────────────────
+  // ── Welcome banner ────────────────────────────────────────────────────────
 
-  Widget _buildWelcomeCard() {
+  Widget _buildWelcomeBanner() {
     final loc = AppLocalizations.of(context);
     return ClipRRect(
-      borderRadius: BorderRadius.circular(22),
-      child: BackdropFilter(
-        filter: ImageFilter.blur(sigmaX: 10, sigmaY: 10),
-        child: Container(
-          width: double.infinity,
-          padding:
-              const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
-          decoration: BoxDecoration(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.10),
-            borderRadius: BorderRadius.circular(22),
-            border: Border.all(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.28)),
-          ),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      loc.welcomeBack,
-                      style: const TextStyle(
-                          color: Color(0xFFAAAAAA), fontSize: 12),
-                    ),
-                    const SizedBox(height: 2),
-                    Text(
-                      _userName,
-                      style: GoogleFonts.dancingScript(
-                        fontSize: 28,
-                        fontWeight: FontWeight.w700,
-                        color: const Color(0xFFFDFFFC),
-                      ),
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                    ),
+      borderRadius: BorderRadius.circular(20),
+      child: SizedBox(
+        height: 165,
+        width: double.infinity,
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            // Background image (winding road with light trails)
+            Image.asset(
+              'assets/images/alexander-slattery-LI748t0BK8w-unsplash 1.png',
+              fit: BoxFit.cover,
+              alignment: Alignment.center,
+              errorBuilder: (_, _, _) => Container(
+                decoration: const BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                    colors: [Color(0xFF0A1628), Color(0xFF1C3050)],
+                  ),
+                ),
+              ),
+            ),
+            // Light overlay so road image shows through clearly
+            Container(
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  begin: Alignment.topCenter,
+                  end: Alignment.bottomCenter,
+                  colors: [
+                    Color(0x28000000), // ~16% at top
+                    Color(0x8A000000), // ~54% at bottom for text legibility
                   ],
                 ),
               ),
-              const Text('🌴', style: TextStyle(fontSize: 26)),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
-
-  // ── Location card ────────────────────────────────────────────────────────
-
-  Widget _buildLocationCard() {
-    return ListenableBuilder(
-      listenable: LocationService.instance,
-      builder: (ctx, _) {
-        final strings = AppLocalizations.of(ctx);
-        final loc = LocationService.instance.state;
-        final isRequesting = loc.status == LocationStatus.requesting;
-        final hasLocation = loc.hasLocation;
-        final accent =
-            hasLocation ? const Color(0xFF40C9A2) : const Color(0xFF2176FF);
-
-        return ClipRRect(
-          borderRadius: BorderRadius.circular(16),
-          child: BackdropFilter(
-            filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                color: accent.withValues(alpha: 0.06),
-                borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: accent.withValues(alpha: 0.28)),
-              ),
-              child: Row(
-                children: [
-                  Container(
-                    width: 32,
-                    height: 32,
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: accent.withValues(alpha: 0.13),
-                    ),
-                    child: isRequesting
-                        ? Padding(
-                            padding: const EdgeInsets.all(8),
-                            child: CircularProgressIndicator(
-                                color: accent, strokeWidth: 2),
-                          )
-                        : Icon(
-                            hasLocation
-                                ? Icons.my_location
-                                : Icons.location_searching,
-                            color: accent,
-                            size: 15),
-                  ),
-                  const SizedBox(width: 10),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          hasLocation
-                              ? strings.yourLocation
-                              : strings.locationUnknown,
-                          style: TextStyle(
-                            color: accent,
-                            fontSize: 10,
-                            fontWeight: FontWeight.w700,
-                            letterSpacing: 0.4,
-                          ),
-                        ),
-                        Text(
-                          hasLocation
-                              ? loc.displayName
-                              : loc.error ?? strings.detect,
-                          style: const TextStyle(
-                              color: Color(0xFFCCCCCC), fontSize: 12),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 6),
-                  if (hasLocation) ...[
-                    GestureDetector(
-                      onTap: isRequesting
-                          ? null
-                          : () => LocationService.instance.getCurrentLocation(),
-                      child: Container(
-                        width: 28,
-                        height: 28,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          color: accent.withValues(alpha: 0.12),
-                          border: Border.all(
-                              color: accent.withValues(alpha: 0.35)),
-                        ),
-                        child: isRequesting
-                            ? Padding(
-                                padding: const EdgeInsets.all(6),
-                                child: CircularProgressIndicator(
-                                    color: accent, strokeWidth: 1.5),
-                              )
-                            : Icon(Icons.refresh, color: accent, size: 13),
-                      ),
-                    ),
-                    const SizedBox(width: 6),
-                    GestureDetector(
-                      onTap: () => Navigator.push(
-                        context,
-                        MaterialPageRoute(
-                          builder: (_) => NearbyScreen(
-                            lat: loc.position!.latitude,
-                            lng: loc.position!.longitude,
-                            locationName: loc.displayName,
-                          ),
-                        ),
-                      ),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color: accent.withValues(alpha: 0.15),
-                          borderRadius: BorderRadius.circular(10),
-                          border:
-                              Border.all(color: accent.withValues(alpha: 0.4)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(Icons.place_outlined, color: accent, size: 12),
-                            const SizedBox(width: 3),
-                            Text(strings.nearby,
-                                style: TextStyle(
-                                    color: accent,
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700)),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ] else
-                    GestureDetector(
-                      onTap: isRequesting
-                          ? null
-                          : () => LocationService.instance.getCurrentLocation(),
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
-                        decoration: BoxDecoration(
-                          color:
-                              const Color(0xFF2176FF).withValues(alpha: 0.13),
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(
-                              color: const Color(0xFF2176FF)
-                                  .withValues(alpha: 0.4)),
-                        ),
-                        child: Text(
-                          isRequesting ? strings.detecting : strings.detect,
-                          style: const TextStyle(
-                              color: Color(0xFF33A1FD),
-                              fontSize: 11,
-                              fontWeight: FontWeight.w700),
-                        ),
-                      ),
-                    ),
-                ],
-              ),
             ),
-          ),
-        );
-      },
-    );
-  }
-
-  // ── AI Travel Planner — primary hero ──────────────────────────────────────
-
-  Widget _buildAiHeroCard() {
-    return GestureDetector(
-      onTap: () => _push(const TripOnboardingScreen()),
-      child: Container(
-        width: double.infinity,
-        height: 148,
-        decoration: BoxDecoration(
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [Color(0xFF1A2A5E), Color(0xFF0D1433)],
-          ),
-          borderRadius: BorderRadius.circular(22),
-          border: Border.all(
-              color: const Color(0xFF2176FF).withValues(alpha: 0.55),
-              width: 1.2),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF2176FF).withValues(alpha: 0.22),
-              blurRadius: 22,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
-        padding: const EdgeInsets.all(18),
-        child: Row(
-          children: [
-            Expanded(
+            // Content
+            Padding(
+              padding: const EdgeInsets.fromLTRB(18, 14, 18, 14),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
+                    mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Container(
-                        width: 36,
-                        height: 36,
-                        decoration: BoxDecoration(
-                          shape: BoxShape.circle,
-                          gradient: const LinearGradient(
-                            colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
-                          ),
-                          boxShadow: [
-                            BoxShadow(
-                              color:
-                                  const Color(0xFF2176FF).withValues(alpha: 0.5),
-                              blurRadius: 10,
-                            ),
-                          ],
-                        ),
-                        child: const Icon(Icons.smart_toy_outlined,
-                            color: Colors.white, size: 18),
-                      ),
-                      const SizedBox(width: 10),
-                      const Text(
-                        'AI Travel Planner',
+                      Text(
+                        loc.welcomeBack,
                         style: TextStyle(
-                          color: Color(0xFF33A1FD),
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.5,
+                          color: Colors.white.withValues(alpha: 0.82),
+                          fontSize: 13,
+                          fontWeight: FontWeight.w400,
                         ),
+                      ),
+                      ListenableBuilder(
+                        listenable: LocationService.instance,
+                        builder: (_, _) {
+                          final locState = LocationService.instance.state;
+                          if (!locState.hasLocation) return const SizedBox.shrink();
+                          return Row(
+                            children: [
+                              const Icon(Icons.location_on,
+                                  color: Colors.white70, size: 14),
+                              const SizedBox(width: 3),
+                              Text(
+                                locState.nearestPlace ?? '',
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w500,
+                                ),
+                              ),
+                            ],
+                          );
+                        },
                       ),
                     ],
                   ),
                   const Spacer(),
-                  const Text(
-                    'Plan your perfect\nSri Lanka trip with AI',
-                    style: TextStyle(
-                      color: Color(0xFFFDFFFC),
-                      fontSize: 18,
-                      fontWeight: FontWeight.w800,
-                      height: 1.25,
+                  Text(
+                    _userName,
+                    style: GoogleFonts.dancingScript(
+                      fontSize: 34,
+                      fontWeight: FontWeight.w700,
+                      color: Colors.white,
                     ),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                   ),
                   const SizedBox(height: 6),
-                  const Text(
-                    'Chat naturally • Get personalised itineraries',
-                    style: TextStyle(
-                      color: Color(0xFF8AABDD),
-                      fontSize: 11,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
-                borderRadius: BorderRadius.circular(14),
-                boxShadow: [
-                  BoxShadow(
-                    color: const Color(0xFF2176FF).withValues(alpha: 0.45),
-                    blurRadius: 12,
-                    offset: const Offset(0, 4),
-                  ),
-                ],
-              ),
-              child: const Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(Icons.chat_bubble_outline, color: Colors.white, size: 22),
-                  SizedBox(height: 4),
-                  Text(
-                    'Chat',
-                    style: TextStyle(
-                      color: Colors.white,
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                    ),
+                  ListenableBuilder(
+                    listenable: LocationService.instance,
+                    builder: (ctx, _) {
+                      final locState = LocationService.instance.state;
+                      final name = locState.hasLocation
+                          ? locState.displayName
+                          : AppLocalizations.of(ctx).locationUnknown;
+                      return Row(
+                        mainAxisAlignment: MainAxisAlignment.end,
+                        children: [
+                          const Icon(Icons.location_on,
+                              color: Colors.white70, size: 13),
+                          const SizedBox(width: 3),
+                          Text(
+                            name,
+                            style: const TextStyle(
+                              color: Colors.white70,
+                              fontSize: 12,
+                              fontWeight: FontWeight.w500,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ],
+                      );
+                    },
                   ),
                 ],
               ),
@@ -817,70 +591,94 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ── Secondary hero card ───────────────────────────────────────────────────
+  // ── Two card row (Explore + Plan a Day Out) ───────────────────────────────
 
-  Widget _buildSecondaryHero({
+  Widget _buildTwoCardRow() {
+    final loc = AppLocalizations.of(context);
+    return Row(
+      children: [
+        Expanded(
+          child: _buildMiniHeroCard(
+            icon: Icons.explore_outlined,
+            title: loc.explore,
+            subtitle: 'Explore Nearby Visiting Places',
+            bgColor: const Color(0xFFB8D4E8),
+            iconBgColor: Colors.white30,
+            iconColor: const Color(0xFF1A4A72),
+            textColor: const Color(0xFF0F2D4A),
+            onTap: () => _push(const ExploreScreen()),
+          ),
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: _buildMiniHeroCard(
+            icon: Icons.wb_sunny_outlined,
+            title: loc.planADayOut,
+            subtitle: 'Quick Local Adventure',
+            bgColor: const Color(0xFFD98B5A),
+            iconBgColor: Colors.white24,
+            iconColor: const Color(0xFF4A1800),
+            textColor: const Color(0xFF2C0E00),
+            onTap: () => _push(const DayOutOnboardingScreen()),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildMiniHeroCard({
     required IconData icon,
     required String title,
     required String subtitle,
-    required List<Color> gradientColors,
-    required Color borderColor,
+    required Color bgColor,
+    required Color iconBgColor,
     required Color iconColor,
+    required Color textColor,
     required VoidCallback onTap,
   }) {
     return GestureDetector(
       onTap: onTap,
       child: Container(
-        height: 110,
+        height: 128,
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: gradientColors,
-          ),
+          color: bgColor,
           borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: borderColor.withValues(alpha: 0.50)),
-          boxShadow: [
-            BoxShadow(
-              color: borderColor.withValues(alpha: 0.15),
-              blurRadius: 14,
-              offset: const Offset(0, 4),
-            ),
-          ],
         ),
-        padding: const EdgeInsets.all(14),
+        padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
         child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+          crossAxisAlignment: CrossAxisAlignment.center,
+          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 34,
-              height: 34,
+              width: 46,
+              height: 46,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: iconColor.withValues(alpha: 0.18),
+                color: iconBgColor,
               ),
-              child: Icon(icon, color: iconColor, size: 18),
+              child: Icon(icon, color: iconColor, size: 24),
             ),
-            const Spacer(),
+            const SizedBox(height: 8),
             Text(
               title,
-              style: const TextStyle(
-                color: Color(0xFFFDFFFC),
+              style: TextStyle(
+                color: textColor,
                 fontSize: 13,
                 fontWeight: FontWeight.w700,
-                height: 1.2,
               ),
+              textAlign: TextAlign.center,
               maxLines: 1,
               overflow: TextOverflow.ellipsis,
             ),
-            const SizedBox(height: 2),
+            const SizedBox(height: 3),
             Text(
               subtitle,
               style: TextStyle(
-                color: const Color(0xFFCCCCCC).withValues(alpha: 0.70),
+                color: textColor.withValues(alpha: 0.65),
                 fontSize: 10,
                 height: 1.3,
               ),
+              textAlign: TextAlign.center,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
             ),
@@ -890,68 +688,111 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  // ── Secondary strip ───────────────────────────────────────────────────────
+  // ── AI Travel Planner — primary hero ──────────────────────────────────────
 
-  Widget _buildSecondaryStrip({
-    required IconData icon,
-    required String label,
-    required String sublabel,
-    required Color color,
-    required VoidCallback onTap,
-  }) {
+  Widget _buildAiHeroCard() {
     return GestureDetector(
-      onTap: onTap,
-      child: ClipRRect(
-        borderRadius: BorderRadius.circular(14),
-        child: BackdropFilter(
-          filter: ImageFilter.blur(sigmaX: 8, sigmaY: 8),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.07),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: color.withValues(alpha: 0.28)),
-            ),
-            child: Row(
+      onTap: () => _push(const TripOnboardingScreen()),
+      child: Container(
+      width: double.infinity,
+      height: 140,
+      decoration: BoxDecoration(
+        color: const Color(0xFF1A1A1A),
+        borderRadius: BorderRadius.circular(20),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.35),
+            blurRadius: 18,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      padding: const EdgeInsets.all(18),
+      child: Row(
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                Container(
-                  width: 30,
-                  height: 30,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: color.withValues(alpha: 0.15),
-                  ),
-                  child: Icon(icon, color: color, size: 15),
+                Row(
+                  children: [
+                    Container(
+                      width: 32,
+                      height: 32,
+                      decoration: BoxDecoration(
+                        shape: BoxShape.circle,
+                        color: const Color(0xFFD94040).withValues(alpha: 0.20),
+                      ),
+                      child: const Icon(Icons.smart_toy_outlined,
+                          color: Color(0xFFE05050), size: 17),
+                    ),
+                    const SizedBox(width: 8),
+                    const Text(
+                      'AI Travel Planner',
+                      style: TextStyle(
+                        color: Color(0xFFE05050),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700,
+                        fontStyle: FontStyle.italic,
+                        letterSpacing: 0.3,
+                      ),
+                    ),
+                  ],
                 ),
-                const SizedBox(width: 10),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                const Spacer(),
+                RichText(
+                  text: const TextSpan(
+                    style: TextStyle(
+                      color: Color(0xFFFDFFFC),
+                      fontSize: 17,
+                      fontWeight: FontWeight.w800,
+                      height: 1.3,
+                    ),
                     children: [
-                      Text(label,
-                          style: const TextStyle(
-                            color: Color(0xFFFDFFFC),
-                            fontSize: 13,
-                            fontWeight: FontWeight.w600,
-                          )),
-                      Text(sublabel,
-                          style: TextStyle(
-                            color: const Color(0xFFAAAAAA)
-                                .withValues(alpha: 0.80),
-                            fontSize: 11,
-                          ),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis),
+                      TextSpan(text: 'Plan your perfect\nSri Lanka trip with '),
+                      TextSpan(
+                        text: 'AI',
+                        style: TextStyle(color: Color(0xFFE05050)),
+                      ),
                     ],
                   ),
                 ),
-                Icon(Icons.chevron_right,
-                    color: color.withValues(alpha: 0.6), size: 16),
               ],
             ),
           ),
-        ),
+          const SizedBox(width: 14),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+            decoration: BoxDecoration(
+              color: const Color(0xFFE05A1A),
+              borderRadius: BorderRadius.circular(14),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFFE05A1A).withValues(alpha: 0.45),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: const Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.chat_bubble_outline, color: Colors.white, size: 22),
+                SizedBox(height: 4),
+                Text(
+                  'Chat',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ],
       ),
+    ),
     );
   }
 

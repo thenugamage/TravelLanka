@@ -1,0 +1,42 @@
+{
+  "scraped_at": "2026-05-14T05:58:03.402004",
+  "source": "https://www.sltda.gov.lk/en/tourism-news",
+  "count": 5,
+  "news": [
+    {
+      "title": "Adventure Plus",
+      "date": "March 04, 2026",
+      "summary": "In collaboration with the Sri Lanka Tourism Development Authority, Sri Lanka Insurance General (SLIC GI) is pleased to introduce Adventure Plus – Personal Accident Cover for Tourists.",
+      "image": "https://www.sltda.gov.lk/storage/common_media/ADVENTURE PLUS13911529126.jpg",
+      "source_url": "https://www.sltda.gov.lk/en/tourism-news-archive?year=2026&month=3"
+    },
+    {
+      "title": "SLTDA Embraces Digital Transformation by Joining GovPay",
+      "date": "September 19, 2025",
+      "summary": "COLOMBO, SRI LANKA – [17th September, 2025] – In a groundbreaking initiative to modernize Sri Lanka’s tourism industry through digitalization, the Sri Lanka Tourism Development Authority (SLTDA) has joined GovPay – the government’s digital payment platform. This integration enables seamless, secure, and hassle-free online payments for a wide range of SLTDA services, offering greater convenience to stakeholders across the tourism ecosystem.",
+      "image": "https://www.sltda.gov.lk/storage/common_media/Signing545121294.jpg",
+      "source_url": "https://www.sltda.gov.lk/en/tourism-news-archive?year=2025&month=9"
+    },
+    {
+      "title": "Marine Tourism Roadmap for Sri Lanka Launched by the Sri  Lanka Tourism Development Authority",
+      "date": "April 11, 2025",
+      "summary": "Sri Lanka marked a major milestone in its tourism development efforts with the official launch of the Marine Tourism Roadmap on Thursday, April 10, 2025 in Colombo. This initiative, led by the Sri Lanka Tourism Development Authority (SLTDA) with support from the Asian Development Bank (ADB) under its technical assistance program TA9881 SRI: Supporting Tourism Resilience,  lays the groundwork for a new chapter in tourism and the nation’s blue economy.",
+      "image": "https://www.sltda.gov.lk/storage/common_media/Photo_32174296008.jpeg",
+      "source_url": "https://www.sltda.gov.lk/en/tourism-news-archive?year=2025&month=4"
+    },
+    {
+      "title": "Sri Lanka Tourism Awards 2024",
+      "date": "December 21, 2024",
+      "summary": "Sri Lanka Tourism Awards 2024 concluded in grand style on 20th December evening at Cinnamon Life. Please refer https://tourismawards.lk to follow the winners.",
+      "image": "",
+      "source_url": "https://www.sltda.gov.lk/en/tourism-news-archive?year=2024&month=12"
+    },
+    {
+      "title": "Sri Lanka Tourism in partnership with UNDP in Sri Lanka take forward National Sustainable Destination Certification (NSDC) as the 2nd phase of the National Sustainable Tourism Initiative.",
+      "date": "August 02, 2021",
+      "summary": "Sri Lanka Tourism Development Authority, Ministry of Tourism with the technical and financial\r\nassistance of UNDP in Sri Lanka has initiated the National Sustainable Destination Certification\r\n(NSDC) scheme to transform 9 chosen destinations in 9 provinces with the best sustainable\r\npractices as the 2nd phase of the National Sustainable Tourism Initiative.",
+      "image": "",
+      "source_url": "https://www.sltda.gov.lk/en/tourism-news-archive?year=2021&month=8"
+    }
+  ]
+}

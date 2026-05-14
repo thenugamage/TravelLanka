@@ -270,6 +270,20 @@ class ApiService {
 
   // ── Day Out ───────────────────────────────────────────────────────────────
 
+  /// POST /dayout/generate  →  DayOutPlan (direct generation from a complete profile)
+  static Future<Map<String, dynamic>> generateDayoutPlan(
+    Map<String, dynamic> profile,
+  ) async {
+    final res = await http
+        .post(
+          Uri.parse('$_base/dayout/generate'),
+          headers: _jsonHeaders(),
+          body: jsonEncode(profile),
+        )
+        .timeout(const Duration(seconds: 60));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
   /// POST /dayout/chat  →  DayOutChatResponse
   static Future<Map<String, dynamic>> sendDayOutChatMessage({
     required String message,
@@ -553,6 +567,19 @@ class ApiService {
         .get(Uri.parse('$_base/poi/categories'), headers: _jsonHeaders())
         .timeout(const Duration(seconds: 10));
     return _parse(res) as Map<String, dynamic>;
+  }
+
+  // ── Tourism News ──────────────────────────────────────────────────────────
+
+  /// GET /news/tourism  →  NewsResponse { items: [...], scraped_at, cached }
+  /// Returns up to 10 SLTDA tourism news items scraped live (30-min server cache).
+  static Future<List<Map<String, dynamic>>> getNewsItems() async {
+    final res = await http
+        .get(Uri.parse('$_base/news/tourism'))
+        .timeout(const Duration(seconds: 25));
+    final data = _parse(res) as Map<String, dynamic>;
+    return (data['items'] as List<dynamic>)
+        .cast<Map<String, dynamic>>();
   }
 
   // ── Health ────────────────────────────────────────────────────────────────

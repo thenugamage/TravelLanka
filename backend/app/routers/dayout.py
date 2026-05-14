@@ -1,20 +1,33 @@
 import logging
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
 from app.schemas.dayout import (
     DayOutChatRequest,
     DayOutChatResponse,
+    DayOutPlan,
     DayOutProfile,
 )
 from app.services.dayout_service import generate_dayout_plan
-from app.services.llm_prompt_parser import extract_dayout_profile
+from app.services.llm_prompt_parser import extract_dayout_profile, extract_dayout_modification_intent
 
 logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/dayout", tags=["Day Out"])
+
+
+@router.post("/generate", response_model=DayOutPlan)
+def generate_direct(profile: DayOutProfile, db: Session = Depends(get_db)):
+    """
+    Direct plan generation from a complete DayOutProfile.
+    Used by the Day Out onboarding screen after the questionnaire is complete.
+    """
+    plan = generate_dayout_plan(db, profile)
+    if not plan:
+        raise HTTPException(status_code=422, detail="Could not generate a day out plan.")
+    return plan
 
 
 @router.post("/chat", response_model=DayOutChatResponse)
@@ -74,6 +87,19 @@ def dayout_chat(req: DayOutChatRequest, db: Session = Depends(get_db)):
 
     # ── Modification phase (plan exists, user wants changes) ──────────────────
     try:
+        # Detect intent before deciding whether to regenerate
+        intent = extract_dayout_modification_intent(req.message, history_dicts)
+
+        if not intent.needs_replan:
+            # User is asking a question — reply without touching the plan
+            return DayOutChatResponse(
+                reply=intent.reply,
+                plan=None,
+                profile=req.profile,
+                is_complete=True,
+            )
+
+        # User wants a change — re-extract updated profile then regenerate
         extraction = extract_dayout_profile(history_dicts, curr_profile_dict)
         profile = DayOutProfile(**extraction.profile.model_dump())
 
@@ -87,7 +113,7 @@ def dayout_chat(req: DayOutChatRequest, db: Session = Depends(get_db)):
             )
 
         return DayOutChatResponse(
-            reply="Here's your updated day out plan!",
+            reply=intent.reply,
             plan=plan,
             profile=profile,
             is_complete=True,

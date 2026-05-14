@@ -1,7 +1,11 @@
 ﻿import os
+from pathlib import Path
 from dotenv import load_dotenv
 
-load_dotenv()  # allow local .env
+# Load root .env first (API keys), then backend/.env overrides (SMTP, SECRET_KEY)
+_backend_dir = Path(__file__).resolve().parents[2]
+load_dotenv(_backend_dir.parent / '.env')
+load_dotenv(_backend_dir / '.env', override=True)
 
 # Gemini Configuration
 GEMINI_API_KEY = os.getenv("GEMINI_API_KEY", "").strip()
