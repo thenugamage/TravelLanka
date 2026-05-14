@@ -341,7 +341,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
         'interests':             _interests.toList(),
         'food_preferences':      _foodPrefs.toList(),
         'transport_preferences': _apiTransportPrefs,
-        'already_at_start':      false,
+        'already_at_start':      _returnToStart,
         'return_to_start':       _returnToStart,
       });
 

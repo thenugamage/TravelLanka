@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import concurrent.futures
 import difflib
 import json
 import logging
@@ -670,12 +671,8 @@ def recalculate_itinerary(
     place_names = [
         id_to_dest[did].name for did in dict.fromkeys(dest_ids) if did in id_to_dest
     ]
-    feedback = _generate_feedback(
-        place_names, req.days, final_total, req.budget_lkr,
-        req.accommodation_type, req.group_size,
-    )
 
-    # 13. Phase 2: Generate step-by-step guidance, food tips, and time schedules (non-blocking)
+    # 13. Run all Gemini enrichment calls concurrently to stay well under the HTTP timeout.
     try:
         from app.services.llm_prompt_parser import (
             generate_trip_guidance, generate_food_tips, generate_daily_schedules
@@ -692,19 +689,22 @@ def recalculate_itinerary(
             }
             for dp in day_plans
         ]
-        guidances = generate_trip_guidance(
-            days_dicts, legs_dicts, start_obj.name, already_at_start,
-            getattr(req, "transport_preferences", None) or [],
-        )
-        # Food tips per unique destination
         unique_dest_names = list(dict.fromkeys(
             id_to_dest[did].name for did in dest_ids if did in id_to_dest
         ))
-        food_tip_list = generate_food_tips(unique_dest_names, req.budget_lkr, req.group_size, req.food_preferences)
-        dest_food_map = dict(zip(unique_dest_names, food_tip_list))
+        transport_prefs = getattr(req, "transport_preferences", None) or []
 
-        # Time schedules
-        schedules = generate_daily_schedules(days_dicts, legs_dicts, already_at_start)
+        with concurrent.futures.ThreadPoolExecutor(max_workers=4) as pool:
+            f_feedback  = pool.submit(_generate_feedback, place_names, req.days, final_total, req.budget_lkr, req.accommodation_type, req.group_size)
+            f_guidance  = pool.submit(generate_trip_guidance, days_dicts, legs_dicts, start_obj.name, already_at_start, transport_prefs)
+            f_food      = pool.submit(generate_food_tips, unique_dest_names, req.budget_lkr, req.group_size, req.food_preferences)
+            f_schedules = pool.submit(generate_daily_schedules, days_dicts, legs_dicts, already_at_start)
+            feedback    = f_feedback.result()
+            guidances   = f_guidance.result()
+            food_tip_list = f_food.result()
+            schedules   = f_schedules.result()
+
+        dest_food_map = dict(zip(unique_dest_names, food_tip_list))
 
         for i, dp in enumerate(day_plans):
             dp.guidance = guidances[i] if i < len(guidances) else None
@@ -721,7 +721,12 @@ def recalculate_itinerary(
                     for s in raw_slots if isinstance(s, dict)
                 ]
     except Exception:
-        logger.warning("Guidance/food tips/schedule generation failed — skipping", exc_info=True)
+        logger.warning("Gemini enrichment failed — skipping", exc_info=True)
+        pct = round((final_total / req.budget_lkr) * 100) if req.budget_lkr > 0 else 0
+        feedback = (
+            f"Your {req.days}-day itinerary visits {', '.join(place_names)}. "
+            f"Total: LKR {final_total:,.0f} ({pct}% of budget used)."
+        )
 
     # Build rental options from config-driven rates
     from app.schemas.itinerary import RentalOption

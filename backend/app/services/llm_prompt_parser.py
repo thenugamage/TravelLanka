@@ -18,14 +18,14 @@ _GEMINI_TIMEOUT = 12  # seconds
 T = TypeVar("T")
 
 
-def _gemini(fn: Callable[[], T], default: T) -> T:
+def _gemini(fn: Callable[[], T], default: T, timeout: int = _GEMINI_TIMEOUT) -> T:
     """Call fn() with a hard timeout; return default on timeout or error."""
     with concurrent.futures.ThreadPoolExecutor(max_workers=1) as ex:
         future = ex.submit(fn)
         try:
-            return future.result(timeout=_GEMINI_TIMEOUT)
+            return future.result(timeout=timeout)
         except concurrent.futures.TimeoutError:
-            logger.warning("Gemini call timed out after %ds — using fallback", _GEMINI_TIMEOUT)
+            logger.warning("Gemini call timed out after %ds — using fallback", timeout)
             return default
         except Exception as e:
             logger.warning("Gemini call failed: %s — using fallback", e)
@@ -667,17 +667,18 @@ def generate_dayout_plan_text(
 
     def _call():
         response = client.models.generate_content(model=GEMINI_MODEL, contents=prompt)
-        text = (response.text or "").strip()
-        if text.startswith("```"):
-            text = text.split("```")[1]
-            if text.startswith("json"):
-                text = text[4:]
-        parsed = json.loads(text)
+        text = response.text or ""
+        # Robustly extract the JSON object regardless of markdown wrapping.
+        start = text.find("{")
+        end = text.rfind("}") + 1
+        if start < 0 or end <= start:
+            return None
+        parsed = json.loads(text[start:end])
         if isinstance(parsed, dict) and "destination" in parsed and "schedule" in parsed:
             return parsed
         return None
 
-    return _gemini(_call, None)
+    return _gemini(_call, None, timeout=30)
 
 
 def generate_place_description(name: str, tags: str, region: str) -> Dict[str, str]:

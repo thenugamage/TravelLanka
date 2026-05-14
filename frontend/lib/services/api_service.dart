@@ -191,7 +191,7 @@ class ApiService {
           headers: _jsonHeaders(),
           body: jsonEncode(params),
         )
-        .timeout(const Duration(seconds: 60));
+        .timeout(const Duration(seconds: 90));
     return _parse(res) as Map<String, dynamic>;
   }
 

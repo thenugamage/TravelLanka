@@ -21,12 +21,12 @@ class _NewsItem {
   });
 
   factory _NewsItem.fromJson(Map<String, dynamic> j) => _NewsItem(
-        title:     j['title']      as String? ?? '',
-        date:      j['date']       as String? ?? '',
-        summary:   j['summary']    as String? ?? '',
-        imageUrl:  j['image_url']  as String? ?? '',
-        sourceUrl: j['source_url'] as String? ?? '',
-      );
+    title: j['title'] as String? ?? '',
+    date: j['date'] as String? ?? '',
+    summary: j['summary'] as String? ?? '',
+    imageUrl: j['image_url'] as String? ?? '',
+    sourceUrl: j['source_url'] as String? ?? '',
+  );
 }
 
 // ── Widget ────────────────────────────────────────────────────────────────────
@@ -53,10 +53,7 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
   @override
   void initState() {
     super.initState();
-    _pageCtrl = PageController(
-      initialPage: _kBase,
-      viewportFraction: 0.88,
-    );
+    _pageCtrl = PageController(initialPage: _kBase, viewportFraction: 0.88);
     _pageCtrl.addListener(_onScroll);
     _fetchNews();
   }
@@ -82,14 +79,14 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
       if (!mounted) return;
       final items = raw.map(_NewsItem.fromJson).toList();
       setState(() {
-        _items   = items;
+        _items = items;
         _loading = false;
       });
       _startAutoScroll();
     } catch (e) {
       if (!mounted) return;
       setState(() {
-        _error   = e.toString();
+        _error = e.toString();
         _loading = false;
       });
     }
@@ -110,7 +107,7 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
 
   // Pause auto-scroll during manual drag, restart after.
   void _onPanDown(_) => _autoTimer?.cancel();
-  void _onPanEnd(_)  => _startAutoScroll();
+  void _onPanEnd(_) => _startAutoScroll();
 
   int get _dotIndex =>
       _items.isEmpty ? 0 : (_currentPage - _kBase) % _items.length;
@@ -125,18 +122,13 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
           padding: const EdgeInsets.symmetric(horizontal: 20),
           child: Row(
             children: [
-              const Icon(
-                Icons.newspaper_outlined,
-                color: Color(0xFFE040FB),
-                size: 14,
-              ),
               const SizedBox(width: 6),
               const Text(
                 'TOURISM NEWS',
                 style: TextStyle(
-                  color: Color(0xFFAAAAAA),
-                  fontSize: 11,
-                  fontWeight: FontWeight.w600,
+                  color: Color.fromARGB(255, 0, 0, 0),
+                  fontSize: 13,
+                  fontWeight: FontWeight.w800,
                   letterSpacing: 0.8,
                 ),
               ),
@@ -149,10 +141,13 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
                 Text(
                   'LIVE',
                   style: TextStyle(
-                    color: const Color(0xFFE040FB).withValues(alpha: 0.85),
-                    fontSize: 9,
+                    color: const Color(0xFF00E676),
+                    fontSize: 11,
                     fontWeight: FontWeight.w700,
                     letterSpacing: 1.0,
+                    shadows: [
+                      Shadow(color: const Color(0xFF00E676), blurRadius: 6),
+                    ],
                   ),
                 ),
                 const SizedBox(width: 4),
@@ -161,11 +156,12 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
                   height: 6,
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
-                    color: const Color(0xFFE040FB).withValues(alpha: 0.85),
+                    color: const Color(0xFF00E676),
                     boxShadow: [
                       BoxShadow(
-                        color: const Color(0xFFE040FB).withValues(alpha: 0.5),
-                        blurRadius: 4,
+                        color: const Color(0xFF00E676).withValues(alpha: 0.8),
+                        blurRadius: 8,
+                        spreadRadius: 1,
                       ),
                     ],
                   ),
@@ -179,36 +175,34 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
 
         // ── Carousel ──────────────────────────────────────────────────────
         SizedBox(
-          height: 198,
+          height: 200,
           child: _loading
               ? _buildShimmer()
               : _error != null
-                  ? _buildError()
-                  : _items.isEmpty
-                      ? _buildEmpty()
-                      : GestureDetector(
-                          onPanDown: _onPanDown,
-                          onPanEnd:  _onPanEnd,
-                          child: PageView.builder(
-                            controller:      _pageCtrl,
-                            clipBehavior:    Clip.none,
-                            physics:         const BouncingScrollPhysics(),
-                            itemBuilder: (_, index) {
-                              final item = _items[index % _items.length];
-                              final isActive =
-                                  (index % _items.length) == _dotIndex;
-                              return AnimatedScale(
-                                scale:    isActive ? 1.0 : 0.95,
-                                duration: const Duration(milliseconds: 300),
-                                child: Padding(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 5),
-                                  child: _NewsCard(item: item),
-                                ),
-                              );
-                            },
-                          ),
+              ? _buildError()
+              : _items.isEmpty
+              ? _buildEmpty()
+              : GestureDetector(
+                  onPanDown: _onPanDown,
+                  onPanEnd: _onPanEnd,
+                  child: PageView.builder(
+                    controller: _pageCtrl,
+                    clipBehavior: Clip.none,
+                    physics: const BouncingScrollPhysics(),
+                    itemBuilder: (_, index) {
+                      final item = _items[index % _items.length];
+                      final isActive = (index % _items.length) == _dotIndex;
+                      return AnimatedScale(
+                        scale: isActive ? 1.0 : 0.95,
+                        duration: const Duration(milliseconds: 300),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(horizontal: 5),
+                          child: _NewsCard(item: item),
                         ),
+                      );
+                    },
+                  ),
+                ),
         ),
 
         // ── Dot indicators ────────────────────────────────────────────────
@@ -221,19 +215,21 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
               return AnimatedContainer(
                 duration: const Duration(milliseconds: 300),
                 margin: const EdgeInsets.symmetric(horizontal: 3),
-                width:  active ? 16 : 6,
+                width: active ? 16 : 6,
                 height: 6,
                 decoration: BoxDecoration(
                   borderRadius: BorderRadius.circular(3),
                   color: active
-                      ? const Color(0xFFE040FB)
+                      ? const Color(0xFF000000)
                       : const Color(0xFF2A3350),
                   boxShadow: active
                       ? [
                           BoxShadow(
-                            color: const Color(0xFFE040FB).withValues(alpha: 0.5),
+                            color: const Color(
+                              0xFF000000,
+                            ).withValues(alpha: 0.5),
                             blurRadius: 4,
-                          )
+                          ),
                         ]
                       : null,
                 ),
@@ -254,9 +250,8 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
       physics: const NeverScrollableScrollPhysics(),
       itemCount: 3,
       separatorBuilder: (_, _) => const SizedBox(width: 10),
-      itemBuilder: (_, _) => _ShimmerCard(
-        width: MediaQuery.of(context).size.width * 0.78,
-      ),
+      itemBuilder: (_, _) =>
+          _ShimmerCard(width: MediaQuery.of(context).size.width * 0.78),
     );
   }
 
@@ -265,8 +260,7 @@ class _TourismNewsCarouselState extends State<TourismNewsCarousel> {
       child: Column(
         mainAxisAlignment: MainAxisAlignment.center,
         children: [
-          Icon(Icons.wifi_off_rounded,
-              color: Colors.white24, size: 28),
+          Icon(Icons.wifi_off_rounded, color: Colors.white24, size: 28),
           const SizedBox(height: 8),
           const Text(
             'Could not load tourism news',
@@ -304,7 +298,7 @@ class _NewsCard extends StatelessWidget {
             color: const Color(0xFF141115).withValues(alpha: 0.82),
             borderRadius: BorderRadius.circular(18),
             border: Border.all(
-              color: const Color(0xFFE040FB).withValues(alpha: 0.18),
+              color: const Color(0xFF000000).withValues(alpha: 0.18),
               width: 1,
             ),
             boxShadow: [
@@ -322,8 +316,9 @@ class _NewsCard extends StatelessWidget {
               Expanded(
                 flex: 5,
                 child: ClipRRect(
-                  borderRadius:
-                      const BorderRadius.vertical(top: Radius.circular(18)),
+                  borderRadius: const BorderRadius.vertical(
+                    top: Radius.circular(18),
+                  ),
                   child: _NewsImage(url: item.imageUrl),
                 ),
               ),
@@ -342,14 +337,14 @@ class _NewsCard extends StatelessWidget {
                           children: [
                             const Icon(
                               Icons.calendar_today_outlined,
-                              color: Color(0xFFE040FB),
+                              color: Color(0xFF33A1FD),
                               size: 10,
                             ),
                             const SizedBox(width: 4),
                             Text(
                               item.date,
                               style: const TextStyle(
-                                color: Color(0xFFE040FB),
+                                color: Color(0xFF33A1FD),
                                 fontSize: 10,
                                 fontWeight: FontWeight.w600,
                                 letterSpacing: 0.2,
@@ -416,9 +411,9 @@ class _NewsImage extends StatelessWidget {
 
     return Image.network(
       encoded,
-      width:  double.infinity,
+      width: double.infinity,
       height: double.infinity,
-      fit:    BoxFit.cover,
+      fit: BoxFit.cover,
       errorBuilder: (_, _, _) => const _ImagePlaceholder(),
       loadingBuilder: (_, child, progress) {
         if (progress == null) return child;
@@ -441,14 +436,14 @@ class _ImagePlaceholder extends StatelessWidget {
           children: [
             Icon(
               Icons.newspaper_outlined,
-              color: const Color(0xFFE040FB).withValues(alpha: 0.30),
+              color: const Color(0xFF000000).withValues(alpha: 0.30),
               size: 28,
             ),
             const SizedBox(height: 4),
             Text(
               'SLTDA',
               style: TextStyle(
-                color: const Color(0xFFE040FB).withValues(alpha: 0.30),
+                color: const Color(0xFF000000).withValues(alpha: 0.30),
                 fontSize: 9,
                 fontWeight: FontWeight.w700,
                 letterSpacing: 1.5,
@@ -483,9 +478,10 @@ class _ShimmerCardState extends State<_ShimmerCard>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat(reverse: true);
-    _anim = Tween<double>(begin: 0.3, end: 0.7).animate(
-      CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut),
-    );
+    _anim = Tween<double>(
+      begin: 0.3,
+      end: 0.7,
+    ).animate(CurvedAnimation(parent: _ctrl, curve: Curves.easeInOut));
   }
 
   @override
@@ -506,10 +502,16 @@ class _ShimmerCardState extends State<_ShimmerCard>
             begin: Alignment.topLeft,
             end: Alignment.bottomRight,
             colors: [
-              Color.lerp(const Color(0xFF1E2535), const Color(0xFF2A3550),
-                  _anim.value)!,
-              Color.lerp(const Color(0xFF151D2E), const Color(0xFF1E2B40),
-                  _anim.value)!,
+              Color.lerp(
+                const Color(0xFF1E2535),
+                const Color(0xFF2A3550),
+                _anim.value,
+              )!,
+              Color.lerp(
+                const Color(0xFF151D2E),
+                const Color(0xFF1E2B40),
+                _anim.value,
+              )!,
             ],
           ),
           border: Border.all(
@@ -524,7 +526,8 @@ class _ShimmerCardState extends State<_ShimmerCard>
               flex: 5,
               child: ClipRRect(
                 borderRadius: const BorderRadius.vertical(
-                    top: Radius.circular(18)),
+                  top: Radius.circular(18),
+                ),
                 child: Container(color: const Color(0xFF1A2235)),
               ),
             ),

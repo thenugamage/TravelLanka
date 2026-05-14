@@ -55,8 +55,9 @@ class ItineraryCPS:
         self.allowed_ids = allowed_ids
         self.hotel_costs = hotel_costs
         self.interest_scores = interest_scores
-        # Day 1 hotel is free when the user is already at the start location.
         self.already_at_start = already_at_start
+        # For round trips the traveller arrives home on the last day — no hotel needed.
+        self.is_round_trip = (start_id == end_id)
 
         # Add self-loop (stay) edges so consecutive days can map to the same
         # destination without needing a transport hop.
@@ -169,7 +170,8 @@ class ItineraryCPS:
             if is_final_hop and to_id != self.end_id:
                 continue
 
-            hotel_cost = self._hotel_cost(to_id)
+            # Round-trip final day: traveller arrives home, no hotel needed.
+            hotel_cost = 0.0 if (is_final_hop and self.is_round_trip) else self._hotel_cost(to_id)
             new_cumulative = cumulative_fixed + leg_cost + hotel_cost
 
             # C3: hard budget constraint — prune this branch.
