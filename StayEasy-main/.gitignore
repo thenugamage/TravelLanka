@@ -1,0 +1,82 @@
+# =========================
+# OS FILES
+# =========================
+.DS_Store
+Thumbs.db
+
+# =========================
+# NODE / FRONTEND
+# =========================
+node_modules/
+dist/
+build/
+.cache/
+.next/
+out/
+
+# Logs
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Env files (IMPORTANT)
+.env
+.env.local
+.env.*.local
+
+# =========================
+# PYTHON / BACKEND
+# =========================
+__pycache__/
+*.pyc
+*.pyo
+*.pyd
+*.sqlite3
+
+# Virtual environments
+venv/
+env/
+.venv/
+
+# FastAPI / general
+*.log
+
+# =========================
+# DATABASE
+# =========================
+*.db
+*.sqlite
+
+# =========================
+# IDE / EDITOR
+# =========================
+.vscode/
+.idea/
+*.swp
+
+# =========================
+# FILE UPLOADS / GENERATED
+# =========================
+uploads/
+media/
+
+# =========================
+# BUILD / EXPORT FILES
+# =========================
+*.zip
+*.tar
+*.gz
+
+# =========================
+# TEST / COVERAGE
+# =========================
+coverage/
+htmlcov/
+.pytest_cache/
+
+# =========================
+# MISC
+# =========================
+*.tmp
+*.temp

@@ -1,0 +1,380 @@
+[
+  {
+    "id": "col_001", "destination": "Colombo", "name": "Cinnamon Grand Colombo",
+    "type": "luxury", "price_per_night_lkr": 52000, "rating": 4.7,
+    "lat": 6.9147, "lng": 79.8528,
+    "photo_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600",
+    "amenities": ["pool", "spa", "gym", "restaurant", "bar"]
+  },
+  {
+    "id": "col_002", "destination": "Colombo", "name": "Galadari Hotel Colombo",
+    "type": "mid-range", "price_per_night_lkr": 22000, "rating": 4.2,
+    "lat": 6.9271, "lng": 79.8427,
+    "photo_url": "https://images.unsplash.com/photo-1551882547-ff40c4fe1fa7?w=600",
+    "amenities": ["pool", "restaurant", "wifi"]
+  },
+  {
+    "id": "col_003", "destination": "Colombo", "name": "Colombo City Hostel",
+    "type": "budget", "price_per_night_lkr": 3500, "rating": 3.8,
+    "lat": 6.9210, "lng": 79.8478,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "shared kitchen"]
+  },
+  {
+    "id": "knd_001", "destination": "Kandy", "name": "Cinnamon Citadel Kandy",
+    "type": "luxury", "price_per_night_lkr": 45000, "rating": 4.6,
+    "lat": 7.2906, "lng": 80.6337,
+    "photo_url": "https://images.unsplash.com/photo-1578683010236-d716f9a3f461?w=600",
+    "amenities": ["pool", "spa", "restaurant", "lake view"]
+  },
+  {
+    "id": "knd_002", "destination": "Kandy", "name": "Hotel Suisse Kandy",
+    "type": "mid-range", "price_per_night_lkr": 14000, "rating": 4.1,
+    "lat": 7.2954, "lng": 80.6360,
+    "photo_url": "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=600",
+    "amenities": ["restaurant", "garden", "wifi"]
+  },
+  {
+    "id": "knd_003", "destination": "Kandy", "name": "Kandy Backpackers",
+    "type": "budget", "price_per_night_lkr": 3200, "rating": 3.9,
+    "lat": 7.2931, "lng": 80.6373,
+    "photo_url": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=600",
+    "amenities": ["wifi", "rooftop terrace"]
+  },
+  {
+    "id": "ela_001", "destination": "Ella", "name": "98 Acres Resort & Spa",
+    "type": "luxury", "price_per_night_lkr": 38000, "rating": 4.8,
+    "lat": 6.8728, "lng": 81.0466,
+    "photo_url": "https://images.unsplash.com/photo-1610641818989-c2051b5e2cfd?w=600",
+    "amenities": ["infinity pool", "spa", "restaurant", "mountain view"]
+  },
+  {
+    "id": "ela_002", "destination": "Ella", "name": "Ella Flower Garden Resort",
+    "type": "mid-range", "price_per_night_lkr": 11000, "rating": 4.3,
+    "lat": 6.8741, "lng": 81.0479,
+    "photo_url": "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600",
+    "amenities": ["garden", "restaurant", "wifi"]
+  },
+  {
+    "id": "ela_003", "destination": "Ella", "name": "Chill Villa Ella",
+    "type": "budget", "price_per_night_lkr": 4500, "rating": 4.0,
+    "lat": 6.8765, "lng": 81.0501,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["wifi", "valley view", "breakfast included"]
+  },
+  {
+    "id": "nwe_001", "destination": "Nuwara Eliya", "name": "Tea Factory Hotel",
+    "type": "luxury", "price_per_night_lkr": 42000, "rating": 4.5,
+    "lat": 6.9497, "lng": 80.7891,
+    "photo_url": "https://images.unsplash.com/photo-1615460549969-36fa19521a4f?w=600",
+    "amenities": ["spa", "restaurant", "tea estate", "golf"]
+  },
+  {
+    "id": "nwe_002", "destination": "Nuwara Eliya", "name": "Grand Hotel Nuwara Eliya",
+    "type": "mid-range", "price_per_night_lkr": 16000, "rating": 4.2,
+    "lat": 6.9695, "lng": 80.7742,
+    "photo_url": "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=600",
+    "amenities": ["restaurant", "garden", "fireplace", "wifi"]
+  },
+  {
+    "id": "nwe_003", "destination": "Nuwara Eliya", "name": "Nuwara Eliya Guesthouse",
+    "type": "budget", "price_per_night_lkr": 4000, "rating": 3.7,
+    "lat": 6.9602, "lng": 80.7711,
+    "photo_url": "https://images.unsplash.com/photo-1586611292717-f828b167408c?w=600",
+    "amenities": ["wifi", "breakfast", "garden view"]
+  },
+  {
+    "id": "sig_001", "destination": "Sigiriya", "name": "Sigiriya Village Hotel",
+    "type": "luxury", "price_per_night_lkr": 35000, "rating": 4.6,
+    "lat": 7.9570, "lng": 80.7603,
+    "photo_url": "https://images.unsplash.com/photo-1549294413-26f195200dce?w=600",
+    "amenities": ["pool", "restaurant", "nature trails", "rock view"]
+  },
+  {
+    "id": "sig_002", "destination": "Sigiriya", "name": "Flower Inn Sigiriya",
+    "type": "mid-range", "price_per_night_lkr": 9500, "rating": 4.1,
+    "lat": 7.9523, "lng": 80.7581,
+    "photo_url": "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?w=600",
+    "amenities": ["restaurant", "wifi", "garden"]
+  },
+  {
+    "id": "sig_003", "destination": "Sigiriya", "name": "Rock Face Hostel Sigiriya",
+    "type": "budget", "price_per_night_lkr": 2800, "rating": 3.9,
+    "lat": 7.9499, "lng": 80.7560,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["wifi", "communal area"]
+  },
+  {
+    "id": "gal_001", "destination": "Galle", "name": "Amangalla",
+    "type": "luxury", "price_per_night_lkr": 75000, "rating": 4.9,
+    "lat": 6.0317, "lng": 80.2170,
+    "photo_url": "https://images.unsplash.com/photo-1564501049412-61c2a3083791?w=600",
+    "amenities": ["pool", "spa", "colonial heritage", "restaurant"]
+  },
+  {
+    "id": "gal_002", "destination": "Galle", "name": "Fort Bazaar Galle",
+    "type": "mid-range", "price_per_night_lkr": 18000, "rating": 4.4,
+    "lat": 6.0334, "lng": 80.2161,
+    "photo_url": "https://images.unsplash.com/photo-1568495248636-6432b97bd949?w=600",
+    "amenities": ["rooftop bar", "restaurant", "fort views"]
+  },
+  {
+    "id": "gal_003", "destination": "Galle", "name": "Galle Fort Hostel",
+    "type": "budget", "price_per_night_lkr": 3800, "rating": 4.0,
+    "lat": 6.0298, "lng": 80.2190,
+    "photo_url": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=600",
+    "amenities": ["wifi", "common area", "fort walking distance"]
+  },
+  {
+    "id": "mir_001", "destination": "Mirissa", "name": "Mirissa Hills",
+    "type": "luxury", "price_per_night_lkr": 32000, "rating": 4.7,
+    "lat": 5.9481, "lng": 80.4718,
+    "photo_url": "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=600",
+    "amenities": ["infinity pool", "ocean view", "restaurant", "yoga"]
+  },
+  {
+    "id": "mir_002", "destination": "Mirissa", "name": "Paradise Beach Club",
+    "type": "mid-range", "price_per_night_lkr": 10500, "rating": 4.2,
+    "lat": 5.9455, "lng": 80.4697,
+    "photo_url": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=600",
+    "amenities": ["beach access", "restaurant", "wifi"]
+  },
+  {
+    "id": "mir_003", "destination": "Mirissa", "name": "Mirissa Backpackers",
+    "type": "budget", "price_per_night_lkr": 2500, "rating": 3.8,
+    "lat": 5.9468, "lng": 80.4732,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "hammocks", "beach 2 min walk"]
+  },
+  {
+    "id": "yal_001", "destination": "Yala", "name": "Chena Huts by Uga Escapes",
+    "type": "luxury", "price_per_night_lkr": 95000, "rating": 4.9,
+    "lat": 6.3724, "lng": 81.5209,
+    "photo_url": "https://images.unsplash.com/photo-1549144511-f099e773c147?w=600",
+    "amenities": ["private pool", "safari", "restaurant", "wildlife"]
+  },
+  {
+    "id": "yal_002", "destination": "Yala", "name": "Kulu Safari Hotel",
+    "type": "mid-range", "price_per_night_lkr": 18000, "rating": 4.3,
+    "lat": 6.3690, "lng": 81.5244,
+    "photo_url": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=600",
+    "amenities": ["restaurant", "safari tours", "wifi"]
+  },
+  {
+    "id": "yal_003", "destination": "Yala", "name": "Yala Budget Camp",
+    "type": "budget", "price_per_night_lkr": 5500, "rating": 3.7,
+    "lat": 6.3711, "lng": 81.5231,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["meals included", "safari arranged"]
+  },
+  {
+    "id": "ahu_001", "destination": "Ahungalla", "name": "Heritance Ahungalla",
+    "type": "luxury", "price_per_night_lkr": 48000, "rating": 4.7,
+    "lat": 6.3167, "lng": 80.0167,
+    "photo_url": "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=600",
+    "amenities": ["beachfront", "pool", "spa", "restaurant"]
+  },
+  {
+    "id": "ahu_002", "destination": "Ahungalla", "name": "Ahungalla Beach Villa",
+    "type": "mid-range", "price_per_night_lkr": 12000, "rating": 4.1,
+    "lat": 6.3122, "lng": 80.0189,
+    "photo_url": "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=600",
+    "amenities": ["beach access", "restaurant", "wifi"]
+  },
+  {
+    "id": "ahu_003", "destination": "Ahungalla", "name": "Ahungalla Guesthouse",
+    "type": "budget", "price_per_night_lkr": 3000, "rating": 3.6,
+    "lat": 6.3144, "lng": 80.0201,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "breakfast"]
+  },
+  {
+    "id": "anu_001", "destination": "Anuradhapura", "name": "Ulagalla Resort",
+    "type": "luxury", "price_per_night_lkr": 55000, "rating": 4.8,
+    "lat": 8.3114, "lng": 80.4037,
+    "photo_url": "https://images.unsplash.com/photo-1564501049412-61c2a3083791?w=600",
+    "amenities": ["pool", "spa", "heritage tours", "restaurant"]
+  },
+  {
+    "id": "anu_002", "destination": "Anuradhapura", "name": "Palm Garden Village Hotel",
+    "type": "mid-range", "price_per_night_lkr": 13000, "rating": 4.1,
+    "lat": 8.3350, "lng": 80.4089,
+    "photo_url": "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=600",
+    "amenities": ["pool", "restaurant", "wifi", "bicycle hire"]
+  },
+  {
+    "id": "anu_003", "destination": "Anuradhapura", "name": "Anuradhapura Guesthouse",
+    "type": "budget", "price_per_night_lkr": 2800, "rating": 3.5,
+    "lat": 8.3312, "lng": 80.4121,
+    "photo_url": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=600",
+    "amenities": ["wifi", "breakfast included"]
+  },
+  {
+    "id": "arg_001", "destination": "Arugam Bay", "name": "Stardust Hotel Arugam Bay",
+    "type": "luxury", "price_per_night_lkr": 22000, "rating": 4.5,
+    "lat": 6.8413, "lng": 81.8367,
+    "photo_url": "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=600",
+    "amenities": ["surf lessons", "pool", "restaurant", "beachfront"]
+  },
+  {
+    "id": "arg_002", "destination": "Arugam Bay", "name": "Aloha Tourist Guest House",
+    "type": "mid-range", "price_per_night_lkr": 8000, "rating": 4.2,
+    "lat": 6.8425, "lng": 81.8389,
+    "photo_url": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=600",
+    "amenities": ["surf board rental", "restaurant", "wifi"]
+  },
+  {
+    "id": "arg_003", "destination": "Arugam Bay", "name": "Bay View Surf Hostel",
+    "type": "budget", "price_per_night_lkr": 2200, "rating": 4.0,
+    "lat": 6.8401, "lng": 81.8352,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["wifi", "surf culture", "communal hangout"]
+  },
+  {
+    "id": "dmb_001", "destination": "Dambulla", "name": "Kandalama Hotel",
+    "type": "luxury", "price_per_night_lkr": 40000, "rating": 4.7,
+    "lat": 7.8731, "lng": 80.6517,
+    "photo_url": "https://images.unsplash.com/photo-1549294413-26f195200dce?w=600",
+    "amenities": ["infinity pool", "jungle setting", "spa", "restaurant"]
+  },
+  {
+    "id": "dmb_002", "destination": "Dambulla", "name": "Heritage Dambulla",
+    "type": "mid-range", "price_per_night_lkr": 11500, "rating": 4.0,
+    "lat": 7.8602, "lng": 80.6488,
+    "photo_url": "https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=600",
+    "amenities": ["pool", "restaurant", "wifi"]
+  },
+  {
+    "id": "dmb_003", "destination": "Dambulla", "name": "Dambulla Budget Inn",
+    "type": "budget", "price_per_night_lkr": 2500, "rating": 3.6,
+    "lat": 7.8644, "lng": 80.6523,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "breakfast"]
+  },
+  {
+    "id": "ham_001", "destination": "Hambantota", "name": "Anantara Peace Haven Tangalle",
+    "type": "luxury", "price_per_night_lkr": 62000, "rating": 4.8,
+    "lat": 6.0252, "lng": 81.1207,
+    "photo_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600",
+    "amenities": ["private beach", "pool", "spa", "watersports"]
+  },
+  {
+    "id": "ham_002", "destination": "Hambantota", "name": "Peacock Beach Hotel",
+    "type": "mid-range", "price_per_night_lkr": 14500, "rating": 4.1,
+    "lat": 6.1247, "lng": 81.1195,
+    "photo_url": "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?w=600",
+    "amenities": ["beach access", "restaurant", "wifi"]
+  },
+  {
+    "id": "ham_003", "destination": "Hambantota", "name": "Hambantota Guesthouse",
+    "type": "budget", "price_per_night_lkr": 3200, "rating": 3.5,
+    "lat": 6.1211, "lng": 81.1228,
+    "photo_url": "https://images.unsplash.com/photo-1586611292717-f828b167408c?w=600",
+    "amenities": ["wifi", "breakfast"]
+  },
+  {
+    "id": "hik_001", "destination": "Hikkaduwa", "name": "Coral Sands Hotel",
+    "type": "luxury", "price_per_night_lkr": 28000, "rating": 4.5,
+    "lat": 6.1390, "lng": 80.1037,
+    "photo_url": "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=600",
+    "amenities": ["beachfront", "pool", "reef snorkeling", "restaurant"]
+  },
+  {
+    "id": "hik_002", "destination": "Hikkaduwa", "name": "Hikkaduwa Beach Hotel",
+    "type": "mid-range", "price_per_night_lkr": 9000, "rating": 4.0,
+    "lat": 6.1411, "lng": 80.1058,
+    "photo_url": "https://images.unsplash.com/photo-1510414842594-a61c69b5ae57?w=600",
+    "amenities": ["beach access", "restaurant", "wifi", "surf lessons"]
+  },
+  {
+    "id": "hik_003", "destination": "Hikkaduwa", "name": "Hikka Surf Hostel",
+    "type": "budget", "price_per_night_lkr": 2200, "rating": 4.1,
+    "lat": 6.1432, "lng": 80.1072,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["wifi", "beach 1 min", "surf culture"]
+  },
+  {
+    "id": "kal_001", "destination": "Kalutara", "name": "Tangerine Beach Hotel",
+    "type": "luxury", "price_per_night_lkr": 30000, "rating": 4.4,
+    "lat": 6.5854, "lng": 79.9607,
+    "photo_url": "https://images.unsplash.com/photo-1571003123894-1f0594d2b5d9?w=600",
+    "amenities": ["beachfront", "pool", "spa", "restaurant"]
+  },
+  {
+    "id": "kal_002", "destination": "Kalutara", "name": "Kani Lanka Resort",
+    "type": "mid-range", "price_per_night_lkr": 11000, "rating": 4.1,
+    "lat": 6.5821, "lng": 79.9589,
+    "photo_url": "https://images.unsplash.com/photo-1582719508461-905c673771fd?w=600",
+    "amenities": ["beach access", "restaurant", "wifi"]
+  },
+  {
+    "id": "kal_003", "destination": "Kalutara", "name": "Kalutara Budget Stay",
+    "type": "budget", "price_per_night_lkr": 3000, "rating": 3.6,
+    "lat": 6.5878, "lng": 79.9631,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "breakfast"]
+  },
+  {
+    "id": "neg_001", "destination": "Negombo", "name": "Jetwing Blue",
+    "type": "luxury", "price_per_night_lkr": 38000, "rating": 4.6,
+    "lat": 7.2089, "lng": 79.8361,
+    "photo_url": "https://images.unsplash.com/photo-1566073771259-6a8506099945?w=600",
+    "amenities": ["beachfront", "pool", "spa", "restaurant"]
+  },
+  {
+    "id": "neg_002", "destination": "Negombo", "name": "Ice Bear Guest House",
+    "type": "mid-range", "price_per_night_lkr": 8500, "rating": 4.3,
+    "lat": 7.2071, "lng": 79.8344,
+    "photo_url": "https://images.unsplash.com/photo-1568495248636-6432b97bd949?w=600",
+    "amenities": ["pool", "restaurant", "wifi", "airport transfer"]
+  },
+  {
+    "id": "neg_003", "destination": "Negombo", "name": "Negombo Beach Hostel",
+    "type": "budget", "price_per_night_lkr": 2800, "rating": 3.9,
+    "lat": 7.2103, "lng": 79.8378,
+    "photo_url": "https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=600",
+    "amenities": ["wifi", "beach 3 min", "common area"]
+  },
+  {
+    "id": "pol_001", "destination": "Polonnaruwa", "name": "Deer Park Hotel",
+    "type": "luxury", "price_per_night_lkr": 25000, "rating": 4.5,
+    "lat": 7.9403, "lng": 81.0188,
+    "photo_url": "https://images.unsplash.com/photo-1549144511-f099e773c147?w=600",
+    "amenities": ["pool", "restaurant", "heritage tours", "wildlife"]
+  },
+  {
+    "id": "pol_002", "destination": "Polonnaruwa", "name": "Polonnaruwa Rest House",
+    "type": "mid-range", "price_per_night_lkr": 8000, "rating": 3.9,
+    "lat": 7.9421, "lng": 81.0212,
+    "photo_url": "https://images.unsplash.com/photo-1542314831-068cd1dbfeeb?w=600",
+    "amenities": ["restaurant", "wifi", "lake view", "bicycle hire"]
+  },
+  {
+    "id": "pol_003", "destination": "Polonnaruwa", "name": "Samudra Guest House",
+    "type": "budget", "price_per_night_lkr": 2500, "rating": 3.7,
+    "lat": 7.9389, "lng": 81.0199,
+    "photo_url": "https://images.unsplash.com/photo-1596394516093-501ba68a0ba6?w=600",
+    "amenities": ["wifi", "breakfast", "bicycle hire"]
+  },
+  {
+    "id": "tri_001", "destination": "Trincomalee", "name": "Chaaya Blu Trincomalee",
+    "type": "luxury", "price_per_night_lkr": 36000, "rating": 4.6,
+    "lat": 8.5711, "lng": 81.2335,
+    "photo_url": "https://images.unsplash.com/photo-1540541338287-41700207dee6?w=600",
+    "amenities": ["beachfront", "pool", "watersports", "restaurant"]
+  },
+  {
+    "id": "tri_002", "destination": "Trincomalee", "name": "Welcome Hotel Trincomalee",
+    "type": "mid-range", "price_per_night_lkr": 10000, "rating": 4.0,
+    "lat": 8.5688, "lng": 81.2311,
+    "photo_url": "https://images.unsplash.com/photo-1584132967334-10e028bd69f7?w=600",
+    "amenities": ["restaurant", "wifi", "bay view"]
+  },
+  {
+    "id": "tri_003", "destination": "Trincomalee", "name": "Trinco Blu Hostel",
+    "type": "budget", "price_per_night_lkr": 2800, "rating": 3.8,
+    "lat": 8.5699, "lng": 81.2298,
+    "photo_url": "https://images.unsplash.com/photo-1555854877-bab0e564b8d5?w=600",
+    "amenities": ["wifi", "beach nearby", "whale watching tours"]
+  }
+]

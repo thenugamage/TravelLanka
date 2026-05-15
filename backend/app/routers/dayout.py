@@ -1,9 +1,14 @@
 import logging
+from datetime import datetime, timezone
 
 from fastapi import APIRouter, Depends, HTTPException
 from sqlalchemy.orm import Session
 
 from app.core.db import get_db
+from app.models.active_dayout_session import ActiveDayOutSession
+from app.models.user import User
+from app.routers.auth import get_current_active_user
+from app.schemas.active_dayout import ActiveDayOutUpsertRequest, ActiveDayOutResponse
 from app.schemas.dayout import (
     DayOutChatRequest,
     DayOutChatResponse,
@@ -127,3 +132,71 @@ def dayout_chat(req: DayOutChatRequest, db: Session = Depends(get_db)):
             profile=req.profile,
             is_complete=True,
         )
+
+
+# ── Active day out session ────────────────────────────────────────────────────
+
+@router.put("/active", response_model=ActiveDayOutResponse)
+def upsert_active_dayout(
+    req: ActiveDayOutUpsertRequest,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Create or overwrite the authenticated user's in-progress day out session."""
+    session = db.query(ActiveDayOutSession).filter_by(user_id=current_user.id).first()
+    now = datetime.now(timezone.utc)
+    if session:
+        session.plan = req.plan
+        session.profile = req.profile
+        session.chat_history = req.chat_history
+        session.updated_at = now
+    else:
+        session = ActiveDayOutSession(
+            user_id=current_user.id,
+            plan=req.plan,
+            profile=req.profile,
+            chat_history=req.chat_history,
+            updated_at=now,
+        )
+        db.add(session)
+    db.commit()
+    db.refresh(session)
+    return ActiveDayOutResponse(
+        id=session.id,
+        plan=session.plan,
+        profile=session.profile,
+        chat_history=session.chat_history,
+        created_at=str(session.created_at),
+        updated_at=str(session.updated_at),
+    )
+
+
+@router.get("/active", response_model=ActiveDayOutResponse)
+def get_active_dayout(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Return the authenticated user's active day out session, or 404 if none."""
+    session = db.query(ActiveDayOutSession).filter_by(user_id=current_user.id).first()
+    if not session:
+        raise HTTPException(status_code=404, detail="No active day out session")
+    return ActiveDayOutResponse(
+        id=session.id,
+        plan=session.plan,
+        profile=session.profile,
+        chat_history=session.chat_history,
+        created_at=str(session.created_at),
+        updated_at=str(session.updated_at),
+    )
+
+
+@router.delete("/active", status_code=204)
+def clear_active_dayout(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_active_user),
+):
+    """Delete the active day out session (user ended or reset)."""
+    session = db.query(ActiveDayOutSession).filter_by(user_id=current_user.id).first()
+    if session:
+        db.delete(session)
+        db.commit()

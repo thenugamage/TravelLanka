@@ -348,6 +348,44 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  /// GET /dayout/active  →  active day out session map, or null if none exists
+  static Future<Map<String, dynamic>?> getActiveDayOut({
+    required String token,
+  }) async {
+    final res = await http
+        .get(
+          Uri.parse('$_base/dayout/active'),
+          headers: _authHeaders(token),
+        )
+        .timeout(const Duration(seconds: 10));
+    if (res.statusCode == 404) return null;
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  /// PUT /dayout/active  →  upsert the user's active day out session
+  static Future<void> saveActiveDayOut({
+    required Map<String, dynamic> data,
+    required String token,
+  }) async {
+    await http
+        .put(
+          Uri.parse('$_base/dayout/active'),
+          headers: _authHeaders(token),
+          body: jsonEncode(data),
+        )
+        .timeout(const Duration(seconds: 15));
+  }
+
+  /// DELETE /dayout/active  →  mark active day out as ended / cleared
+  static Future<void> clearActiveDayOut({required String token}) async {
+    await http
+        .delete(
+          Uri.parse('$_base/dayout/active'),
+          headers: _authHeaders(token),
+        )
+        .timeout(const Duration(seconds: 10));
+  }
+
   /// POST /dayout/chat  →  DayOutChatResponse
   static Future<Map<String, dynamic>> sendDayOutChatMessage({
     required String message,

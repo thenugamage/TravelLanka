@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui';
 import 'package:flutter/material.dart';
 import '../services/api_service.dart';
@@ -19,6 +20,18 @@ class _Message {
         'role': role == _Role.user ? 'user' : 'assistant',
         'content': text,
       };
+
+  Map<String, dynamic> toJson() => {
+        'role': role == _Role.user ? 'user' : 'bot',
+        'text': text,
+        if (plan != null) 'plan': plan,
+      };
+
+  static _Message fromJson(Map<String, dynamic> json) => _Message(
+        role: json['role'] == 'user' ? _Role.user : _Role.bot,
+        text: json['text'] as String? ?? '',
+        plan: json['plan'] as Map<String, dynamic>?,
+      );
 }
 
 // ── Screen ────────────────────────────────────────────────────────────────────
@@ -45,9 +58,12 @@ class _DayOutScreenState extends State<DayOutScreen>
   final _inputController = TextEditingController();
   final _scrollController = ScrollController();
   bool _isLoading = false;
+  bool _isRestoring = false;
+  bool _isCompleting = false;
   Map<String, dynamic>? _currentPlan;
   Map<String, dynamic>? _profile;
   String _userName = 'Traveller';
+  Timer? _autoSaveTimer;
 
   late AnimationController _dotController;
 
@@ -60,49 +76,174 @@ class _DayOutScreenState extends State<DayOutScreen>
       vsync: this,
       duration: const Duration(milliseconds: 1200),
     )..repeat();
-
-    if (widget.initialPlan != null) {
-      _currentPlan = widget.initialPlan;
-      _profile = widget.initialProfile;
-      _loadUserAndShowInitialPlan();
-    } else {
-      _loadUserAndGreet();
-    }
+    _initScreen();
   }
 
-  Future<void> _loadUserAndShowInitialPlan() async {
+  Future<void> _initScreen() async {
     final name = await AuthService.getUserName();
     final firstName = name.split(' ').first;
     if (!mounted) return;
     setState(() => _userName = firstName);
 
-    final welcome = widget.initialWelcomeMessage ??
-        "Your day out plan is ready, $firstName! "
-        "Feel free to ask me to adjust any part of it — destination, duration, budget, or activities.";
+    // Fresh plan just generated — display it and save as new active session
+    if (widget.initialPlan != null) {
+      _currentPlan = widget.initialPlan;
+      _profile = widget.initialProfile;
+      final welcome = widget.initialWelcomeMessage ??
+          "Your day out plan is ready, $firstName! "
+          "Feel free to ask me to adjust any part of it — destination, duration, budget, or activities.";
+      _addBotMessage(welcome, plan: _currentPlan);
+      final weatherWarning = _currentPlan?['weather_warning'] as String?;
+      if (weatherWarning != null) _addBotMessage(weatherWarning);
+      _scheduleAutoSave();
+      return;
+    }
 
-    _addBotMessage(welcome, plan: _currentPlan);
+    // Try to restore existing session from backend
+    setState(() => _isRestoring = true);
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) {
+        if (mounted) {
+          setState(() => _isRestoring = false);
+          _greet(firstName);
+        }
+        return;
+      }
 
-    final weatherWarning = _currentPlan?['weather_warning'] as String?;
-    if (weatherWarning != null) {
-      _addBotMessage(weatherWarning);
+      final session = await ApiService.getActiveDayOut(token: token);
+      if (!mounted) return;
+
+      if (session != null && session['plan'] != null) {
+        final plan = session['plan'] as Map<String, dynamic>;
+        final profile = session['profile'] as Map<String, dynamic>?;
+        final history = session['chat_history'] as List<dynamic>?;
+
+        _currentPlan = plan;
+        _profile = profile;
+
+        final msgs = history
+                ?.cast<Map<String, dynamic>>()
+                .map((m) => _Message.fromJson(m))
+                .toList() ??
+            [];
+
+        if (msgs.isNotEmpty) {
+          setState(() {
+            _messages.addAll(msgs);
+            _isRestoring = false;
+          });
+          _scrollToBottom();
+        } else {
+          setState(() => _isRestoring = false);
+          _addBotMessage(
+            "Welcome back, $firstName! Here's your saved day plan. Feel free to ask me to adjust anything.",
+            plan: _currentPlan,
+          );
+        }
+      } else {
+        setState(() => _isRestoring = false);
+        _greet(firstName);
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() => _isRestoring = false);
+        _greet(firstName);
+      }
     }
   }
 
-  Future<void> _loadUserAndGreet() async {
-    final name = await AuthService.getUserName();
-    final firstName = name.split(' ').first;
-    if (mounted) {
-      setState(() => _userName = firstName);
-      _addBotMessage(
-        "Hi $_userName! Ready to plan an amazing day out in Sri Lanka?\n\n"
-        "Do you have a specific place in mind, or would you like me to "
-        "suggest somewhere perfect for you?",
+  void _greet(String firstName) {
+    _addBotMessage(
+      "Hi $firstName! Ready to plan an amazing day out in Sri Lanka?\n\n"
+      "Do you have a specific place in mind, or would you like me to "
+      "suggest somewhere perfect for you?",
+    );
+  }
+
+  void _scheduleAutoSave() {
+    _autoSaveTimer?.cancel();
+    _autoSaveTimer = Timer(const Duration(seconds: 2), _autoSave);
+  }
+
+  Future<void> _autoSave() async {
+    if (_currentPlan == null) return;
+    try {
+      final token = await AuthService.getToken();
+      if (token == null || token.isEmpty) return;
+      await ApiService.saveActiveDayOut(
+        token: token,
+        data: {
+          'plan': _currentPlan,
+          'profile': _profile,
+          'chat_history': _messages.map((m) => m.toJson()).toList(),
+        },
       );
+    } catch (_) {
+      // Best-effort — don't surface save errors to user
+    }
+  }
+
+  Future<void> _endDayOut() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (_) => AlertDialog(
+        backgroundColor: const Color(0xFF1A2035),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text('End Day Out?',
+            style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16)),
+        content: const Text(
+          'This will clear your active day out session. Hope you have a great day!',
+          style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(context, false),
+            child: const Text('Cancel',
+                style: TextStyle(color: Color(0xFF888888))),
+          ),
+          TextButton(
+            onPressed: () => Navigator.pop(context, true),
+            child: const Text('End Day Out',
+                style: TextStyle(
+                    color: _amber, fontWeight: FontWeight.w700)),
+          ),
+        ],
+      ),
+    );
+
+    if (confirmed != true || !mounted) return;
+    setState(() => _isCompleting = true);
+
+    try {
+      final token = await AuthService.getToken();
+      if (token != null && token.isNotEmpty) {
+        await ApiService.clearActiveDayOut(token: token);
+      }
+      if (mounted) {
+        _autoSaveTimer?.cancel();
+        setState(() {
+          _messages.clear();
+          _currentPlan = null;
+          _profile = null;
+          _isCompleting = false;
+        });
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Day out ended! Hope you had an amazing time.'),
+            backgroundColor: Color(0xFFFF8C42),
+          ),
+        );
+        _greet(_userName);
+      }
+    } catch (_) {
+      if (mounted) setState(() => _isCompleting = false);
     }
   }
 
   @override
   void dispose() {
+    _autoSaveTimer?.cancel();
     _dotController.dispose();
     _inputController.dispose();
     _scrollController.dispose();
@@ -163,6 +304,7 @@ class _DayOutScreenState extends State<DayOutScreen>
       if (isComplete && response['plan'] != null) {
         plan = response['plan'] as Map<String, dynamic>;
         _currentPlan = plan;
+        _scheduleAutoSave();
       }
 
       if (mounted) {
@@ -253,12 +395,30 @@ class _DayOutScreenState extends State<DayOutScreen>
         ],
       ),
       actions: [
-        if (hasPlan)
+        if (hasPlan) ...[
+          if (_isCompleting)
+            const Padding(
+              padding: EdgeInsets.all(12),
+              child: SizedBox(
+                width: 20,
+                height: 20,
+                child: CircularProgressIndicator(
+                    color: _amber, strokeWidth: 2),
+              ),
+            )
+          else
+            IconButton(
+              icon: const Icon(Icons.check_circle_outline_rounded,
+                  color: _amber, size: 20),
+              tooltip: 'End day out',
+              onPressed: _endDayOut,
+            ),
           IconButton(
             icon: const Icon(Icons.refresh, color: _amber, size: 20),
             tooltip: 'Start over',
             onPressed: _confirmReset,
           ),
+        ],
         const SizedBox(width: 4),
       ],
       bottom: PreferredSize(
@@ -290,8 +450,16 @@ class _DayOutScreenState extends State<DayOutScreen>
                 style: TextStyle(color: Color(0xFF888888))),
           ),
           TextButton(
-            onPressed: () {
+            onPressed: () async {
               Navigator.pop(context);
+              _autoSaveTimer?.cancel();
+              try {
+                final token = await AuthService.getToken();
+                if (token != null && token.isNotEmpty) {
+                  await ApiService.clearActiveDayOut(token: token);
+                }
+              } catch (_) {}
+              if (!mounted) return;
               setState(() {
                 _messages.clear();
                 _currentPlan = null;
@@ -312,6 +480,11 @@ class _DayOutScreenState extends State<DayOutScreen>
   // ── Message list ──────────────────────────────────────────────────────────
 
   Widget _buildMessageList() {
+    if (_isRestoring) {
+      return const Center(
+        child: CircularProgressIndicator(color: _amber),
+      );
+    }
     return ListView.builder(
       controller: _scrollController,
       padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
