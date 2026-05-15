@@ -148,12 +148,12 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
   ];
 
   static const _transportOptions = [
-    ('own_vehicle', Icons.directions_car_outlined,  'Own Vehicle',    'Great for flexible routes'),
-    ('public_bus',  Icons.directions_bus_outlined,  'Public Bus',     'Budget-friendly & scenic'),
-    ('train',       Icons.train_outlined,           'Train',          'Comfortable & panoramic'),
+    ('own_vehicle', Icons.directions_car_rounded,   'Own Vehicle',    'Great for flexible routes'),
+    ('public_bus',  Icons.directions_bus_filled,    'Public Bus',     'Budget-friendly & scenic'),
+    ('train',       Icons.train_rounded,            'Train',          'Comfortable & panoramic'),
     ('tuk_tuk',     Icons.electric_rickshaw,        'Tuk-tuk',        'Authentic local experience'),
-    ('walking',     Icons.directions_walk_outlined, 'Walking',        'For short distances'),
-    ('flexible',    Icons.swap_horiz,               'Any / Flexible', 'Open to whatever works'),
+    ('walking',     Icons.directions_walk_rounded,  'Walking',        'For short distances'),
+    ('flexible',    Icons.tune_rounded,             'Any / Flexible', 'Open to whatever works'),
   ];
 
   // ── Lifecycle ─────────────────────────────────────────────────────────────
@@ -266,9 +266,21 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
 
   void _showHint(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: const Color(0xFF1C2537),
+      content: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              msg,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+      backgroundColor: const Color(0xFFD98B5A),
       behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       duration: const Duration(seconds: 2),
     ));
@@ -636,68 +648,49 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
   Widget _buildBottomBar() {
     final isLast = _currentVisibleIndex == _totalVisibleSteps - 1;
     return Container(
-          padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
-          decoration: const BoxDecoration(
-            color: _bg,
-            border: Border(top: BorderSide(color: _border)),
-          ),
-          child: Row(
-            children: [
-              GestureDetector(
-                onTap: _goPrev,
-                child: Container(
-                  width: 52, height: 52,
-                  decoration: BoxDecoration(
-                    shape: BoxShape.circle,
-                    color: _elevated,
-                    border: Border.all(color: _border),
-                  ),
-                  child: const Icon(Icons.arrow_back_ios_new,
-                      color: _textSec, size: 17),
-                ),
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: GestureDetector(
-                  onTap: _goNext,
-                  child: Container(
-                    height: 52,
-                    decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [_amber, Color(0xFFFFAA5A)],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
-                      borderRadius: BorderRadius.circular(18),
-                      border: Border.all(
-                        color: Colors.white.withValues(alpha: 0.35),
-                        width: 1.5,
-                      ),
-                      boxShadow: [
-                        BoxShadow(
-                          color: _amber.withValues(alpha: 0.28),
-                          blurRadius: 16,
-                          offset: const Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    child: Center(
-                      child: Text(
-                        isLast ? 'Generate My Day Plan ☀️' : 'Continue →',
-                        style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.2,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
+      padding: const EdgeInsets.fromLTRB(20, 14, 20, 30),
+      decoration: const BoxDecoration(
+        color: _bg,
+        border: Border(top: BorderSide(color: _border)),
+      ),
+      child: GestureDetector(
+        onTap: _goNext,
+        child: Container(
+          width: double.infinity,
+          height: 52,
+          decoration: BoxDecoration(
+            gradient: const LinearGradient(
+              colors: [Color(0xFFD98B5A), Color(0xFFEAA070)],
+              begin: Alignment.centerLeft,
+              end: Alignment.centerRight,
+            ),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(
+              color: Colors.white.withValues(alpha: 0.35),
+              width: 1.5,
+            ),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFFD98B5A).withValues(alpha: 0.30),
+                blurRadius: 16,
+                offset: const Offset(0, 5),
               ),
             ],
           ),
-        );
+          child: Center(
+            child: Text(
+              isLast ? 'Generate My Day Plan ☀️' : 'Continue →',
+              style: const TextStyle(
+                color: Colors.white,
+                fontSize: 15,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   // ── Step router ───────────────────────────────────────────────────────────
@@ -719,10 +712,10 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
   // ── Step: Group Type — 2×2 grid ───────────────────────────────────────────
   Widget _buildGroupTypeStep() {
     final options = [
-      ('Solo',    Icons.person_outline,  'Just you'),
-      ('Couple',  Icons.favorite_outline,'Two of you'),
-      ('Friends', Icons.group_outlined,  'A group of friends'),
-      ('Family',  Icons.family_restroom, 'Family with kids'),
+      ('Solo',    Icons.person_rounded,       'Just you'),
+      ('Couple',  Icons.people_alt_rounded,   'Two of you'),
+      ('Friends', Icons.groups_rounded,       'A group of friends'),
+      ('Family',  Icons.family_restroom,      'Family with kids'),
     ];
 
     return Column(
@@ -1702,11 +1695,11 @@ class _DayOutOnboardingScreenState extends State<DayOutOnboardingScreen>
                 horizontal: 32, vertical: 16),
             decoration: BoxDecoration(
               gradient: const LinearGradient(
-                  colors: [_amber, Color(0xFFFFAA5A)]),
+                  colors: [Color(0xFFD98B5A), Color(0xFFEAA070)]),
               borderRadius: BorderRadius.circular(16),
               boxShadow: [
                 BoxShadow(
-                    color: _amber.withValues(alpha: 0.28),
+                    color: const Color(0xFFD98B5A).withValues(alpha: 0.28),
                     blurRadius: 12,
                     offset: const Offset(0, 4)),
               ],

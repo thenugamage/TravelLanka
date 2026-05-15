@@ -48,8 +48,8 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (_) => AlertDialog(
-        backgroundColor: const Color(0xFF1A2035),
-        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        backgroundColor: const Color(0xFF141C2E),
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
         title: const Text('Mark Trip as Completed?',
             style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16, fontWeight: FontWeight.w700)),
         content: const Text(
@@ -97,86 +97,120 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: const Color(0xFF0E1320),
+      backgroundColor: const Color(0xFF080D1A),
       appBar: AppBar(
-        backgroundColor: const Color(0xFF141115),
+        backgroundColor: const Color(0xFF0A0F1E),
         elevation: 0,
         surfaceTintColor: Colors.transparent,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_ios_new, color: Color(0xFF33A1FD), size: 18),
-          onPressed: () => Navigator.pop(context),
+        leading: GestureDetector(
+          onTap: () => Navigator.pop(context),
+          child: Container(
+            margin: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: Colors.white.withValues(alpha: 0.06),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.10)),
+            ),
+            child: const Icon(Icons.arrow_back_ios_new, color: Color(0xFFCCCCCC), size: 14),
+          ),
         ),
         title: const Text(
-          'Ongoing Trip',
-          style: TextStyle(color: Color(0xFFFDFFFC), fontSize: 16, fontWeight: FontWeight.w700),
+          'Active Trip',
+          style: TextStyle(
+            color: Color(0xFFFDFFFC),
+            fontSize: 16,
+            fontWeight: FontWeight.w700,
+            letterSpacing: 0.2,
+          ),
         ),
         actions: [
           if (_itinerary != null)
-            IconButton(
-              icon: const Icon(Icons.chat_outlined, color: Color(0xFF33A1FD), size: 20),
-              tooltip: 'Continue in Chat',
-              onPressed: () => Navigator.push(
-                context,
-                MaterialPageRoute(builder: (_) => const ChatScreen()),
-              ).then((_) => _load()),
+            Padding(
+              padding: const EdgeInsets.only(right: 14, top: 11, bottom: 11),
+              child: GestureDetector(
+                onTap: () => Navigator.push(
+                  context,
+                  MaterialPageRoute(builder: (_) => const ChatScreen()),
+                ).then((_) => _load()),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  decoration: BoxDecoration(
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
+                    ),
+                    borderRadius: BorderRadius.circular(20),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2176FF).withValues(alpha: 0.35),
+                        blurRadius: 10,
+                        offset: const Offset(0, 3),
+                      ),
+                    ],
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 12),
+                    SizedBox(width: 5),
+                    Text(
+                      'Chat',
+                      style: TextStyle(color: Colors.white, fontSize: 12, fontWeight: FontWeight.w700),
+                    ),
+                  ]),
+                ),
+              ),
             ),
         ],
         bottom: PreferredSize(
           preferredSize: const Size.fromHeight(1),
-          child: Container(height: 1, color: const Color(0xFF2176FF).withValues(alpha: 0.2)),
+          child: Container(height: 1, color: Colors.white.withValues(alpha: 0.05)),
         ),
       ),
-      body: Stack(
-        children: [
-          Positioned.fill(
-            child: Image.asset('assets/images/other-fuctions-screen-bg.png', fit: BoxFit.cover),
-          ),
-          Positioned.fill(
-            child: Container(
-              decoration: const BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topCenter,
-                  end: Alignment.bottomCenter,
-                  colors: [Color(0x66E0ECFF), Color(0x9933A1FD)],
-                  stops: [0.5, 1.0],
-                ),
-              ),
-            ),
-          ),
-          _loading
-              ? const Center(child: CircularProgressIndicator(color: Color(0xFF33A1FD)))
-              : _itinerary == null
-                  ? _buildEmpty()
-                  : _buildContent(),
-        ],
-      ),
+      body: _loading
+          ? const Center(child: CircularProgressIndicator(color: Color(0xFF33A1FD)))
+          : _itinerary == null
+              ? _buildEmpty()
+              : _buildContent(),
     );
   }
 
   Widget _buildEmpty() {
     return Center(
       child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 32),
+        padding: const EdgeInsets.symmetric(horizontal: 40),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
-              width: 72, height: 72,
+              width: 88,
+              height: 88,
               decoration: BoxDecoration(
                 shape: BoxShape.circle,
-                color: const Color(0xFF1A2035),
-                border: Border.all(color: const Color(0xFF2E3A50)),
+                color: const Color(0xFF141C2E),
+                border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.22)),
+                boxShadow: [
+                  BoxShadow(
+                    color: const Color(0xFF2176FF).withValues(alpha: 0.12),
+                    blurRadius: 24,
+                    offset: const Offset(0, 8),
+                  ),
+                ],
               ),
-              child: const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF444466), size: 32),
+              child: const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF33A1FD), size: 36),
             ),
-            const SizedBox(height: 20),
-            const Text('No Active Trip',
-                style: TextStyle(color: Color(0xFFDDDDDD), fontSize: 18, fontWeight: FontWeight.w700)),
+            const SizedBox(height: 24),
+            const Text(
+              'No Active Trip',
+              style: TextStyle(
+                color: Color(0xFFFDFFFC),
+                fontSize: 20,
+                fontWeight: FontWeight.w700,
+                letterSpacing: 0.3,
+              ),
+            ),
             const SizedBox(height: 10),
             const Text(
               'You don\'t have an ongoing trip right now.\nStart planning one from the home screen!',
               textAlign: TextAlign.center,
-              style: TextStyle(color: Color(0xFF888888), fontSize: 13, height: 1.5),
+              style: TextStyle(color: Color(0xFF6B7A99), fontSize: 14, height: 1.6),
             ),
           ],
         ),
@@ -193,57 +227,81 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
     final accommodation = _userProfile?['accommodation'] ?? '';
 
     return ListView(
-      padding: const EdgeInsets.fromLTRB(16, 16, 16, 40),
+      padding: const EdgeInsets.fromLTRB(16, 20, 16, 40),
       children: [
-        // ── Status banner ────────────────────────────────────────────────
+        // ── Hero status card ─────────────────────────────────────────────
         Container(
-          padding: const EdgeInsets.all(14),
+          padding: const EdgeInsets.fromLTRB(20, 18, 20, 20),
           decoration: BoxDecoration(
-            color: const Color(0xFF0D1829),
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.65), width: 1.5),
-            boxShadow: [BoxShadow(
-              color: const Color(0xFF2176FF).withValues(alpha: 0.18),
-              blurRadius: 14, offset: const Offset(0, 4),
-            )],
+            gradient: const LinearGradient(
+              colors: [Color(0xFF0D1829), Color(0xFF0F2040)],
+              begin: Alignment.topLeft,
+              end: Alignment.bottomRight,
+            ),
+            borderRadius: BorderRadius.circular(22),
+            border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.18)),
+            boxShadow: [
+              BoxShadow(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.16),
+                blurRadius: 30,
+                offset: const Offset(0, 10),
+              ),
+            ],
           ),
-          child: Row(children: [
-            Container(
-              width: 42, height: 42,
-              decoration: BoxDecoration(
-                shape: BoxShape.circle,
-                color: const Color(0xFF2176FF).withValues(alpha: 0.18),
-              ),
-              child: const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF33A1FD), size: 20),
-            ),
-            const SizedBox(width: 12),
-            Expanded(child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-              const Text('Trip In Progress',
-                  style: TextStyle(color: Color(0xFF33A1FD), fontSize: 12, fontWeight: FontWeight.w700)),
-              const SizedBox(height: 2),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(children: [
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF40C9A2).withValues(alpha: 0.12),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.45)),
+                  ),
+                  child: const Row(mainAxisSize: MainAxisSize.min, children: [
+                    Icon(Icons.circle, color: Color(0xFF40C9A2), size: 6),
+                    SizedBox(width: 5),
+                    Text(
+                      'LIVE',
+                      style: TextStyle(
+                        color: Color(0xFF40C9A2),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 1.5,
+                      ),
+                    ),
+                  ]),
+                ),
+                const Spacer(),
+                const Icon(Icons.flight_takeoff_rounded, color: Color(0xFF33A1FD), size: 22),
+              ]),
+              const SizedBox(height: 16),
+              if (start.toString().isNotEmpty)
+                Text(
+                  start.toString(),
+                  style: const TextStyle(
+                    color: Color(0xFFFDFFFC),
+                    fontSize: 22,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.2,
+                    height: 1.2,
+                  ),
+                ),
+              const SizedBox(height: 4),
               Text(
-                [if (start.isNotEmpty) start, '$days days'].join(' · '),
-                style: const TextStyle(color: Color(0xFFDDDDDD), fontSize: 14, fontWeight: FontWeight.w600),
+                '$days-day journey · Sri Lanka',
+                style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 13, height: 1.4),
               ),
-            ])),
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-              decoration: BoxDecoration(
-                color: const Color(0xFF40C9A2).withValues(alpha: 0.18),
-                borderRadius: BorderRadius.circular(8),
-                border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.55)),
-              ),
-              child: const Text('ACTIVE',
-                  style: TextStyle(color: Color(0xFF40C9A2), fontSize: 10, fontWeight: FontWeight.w800)),
-            ),
-          ]),
+            ],
+          ),
         ),
 
-        const SizedBox(height: 12),
+        const SizedBox(height: 14),
 
         // ── Stats row ────────────────────────────────────────────────────
         Row(children: [
-          _statChip(Icons.calendar_today_outlined, '$days days',    const Color(0xFF33A1FD)),
+          _statChip(Icons.calendar_today_outlined, '$days days', const Color(0xFF33A1FD)),
           const SizedBox(width: 8),
           if (budget != null)
             _statChip(Icons.account_balance_wallet_outlined, 'LKR ${_fmt(budget)}', const Color(0xFF40C9A2)),
@@ -257,14 +315,14 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
           _statChip(Icons.hotel_outlined, accommodation.toString(), const Color(0xFFE040FB)),
         ],
 
-        const SizedBox(height: 16),
+        const SizedBox(height: 20),
 
         // ── Itinerary card ───────────────────────────────────────────────
         ItineraryCard(data: trip, isReplan: false),
 
-        const SizedBox(height: 20),
+        const SizedBox(height: 24),
 
-        // ── Action buttons ───────────────────────────────────────────────
+        // ── Continue Planning in Chat ────────────────────────────────────
         GestureDetector(
           onTap: () => Navigator.push(
             context,
@@ -272,49 +330,72 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
           ).then((_) => _load()),
           child: Container(
             width: double.infinity,
-            height: 52,
+            height: 54,
             decoration: BoxDecoration(
               gradient: const LinearGradient(
                 colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
                 begin: Alignment.centerLeft,
                 end: Alignment.centerRight,
               ),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.25), width: 1.2),
-              boxShadow: [BoxShadow(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.35),
-                blurRadius: 14, offset: const Offset(0, 4),
-              )],
+              borderRadius: BorderRadius.circular(17),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF2176FF).withValues(alpha: 0.42),
+                  blurRadius: 20,
+                  offset: const Offset(0, 7),
+                ),
+              ],
             ),
             child: const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-              Icon(Icons.chat_outlined, color: Colors.white, size: 18),
-              SizedBox(width: 8),
-              Text('Continue Planning in Chat',
-                  style: TextStyle(color: Colors.white, fontSize: 14, fontWeight: FontWeight.w700)),
+              Icon(Icons.chat_bubble_outline_rounded, color: Colors.white, size: 18),
+              SizedBox(width: 10),
+              Text(
+                'Continue Planning in Chat',
+                style: TextStyle(
+                  color: Colors.white,
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: 0.3,
+                ),
+              ),
             ]),
           ),
         ),
 
         const SizedBox(height: 10),
 
+        // ── Mark as Completed ────────────────────────────────────────────
         GestureDetector(
           onTap: _completing ? null : _markCompleted,
           child: Container(
             width: double.infinity,
-            height: 48,
+            height: 50,
             decoration: BoxDecoration(
-              color: const Color(0xFF141E2A),
-              borderRadius: BorderRadius.circular(16),
-              border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.55)),
+              color: const Color(0xFF0D1829),
+              borderRadius: BorderRadius.circular(17),
+              border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.38)),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.25),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
             ),
             child: _completing
                 ? const Center(child: SizedBox(width: 20, height: 20,
                     child: CircularProgressIndicator(color: Color(0xFF40C9A2), strokeWidth: 2)))
                 : const Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-                    Icon(Icons.check_circle_outline, color: Color(0xFF40C9A2), size: 18),
+                    Icon(Icons.check_circle_outline_rounded, color: Color(0xFF40C9A2), size: 18),
                     SizedBox(width: 8),
-                    Text('Mark Trip as Completed',
-                        style: TextStyle(color: Color(0xFF40C9A2), fontSize: 14, fontWeight: FontWeight.w600)),
+                    Text(
+                      'Mark Trip as Completed',
+                      style: TextStyle(
+                        color: Color(0xFF40C9A2),
+                        fontSize: 14,
+                        fontWeight: FontWeight.w600,
+                      ),
+                    ),
                   ]),
           ),
         ),
@@ -327,16 +408,18 @@ class _ActiveTripScreenState extends State<ActiveTripScreen> {
       child: Container(
         padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
         decoration: BoxDecoration(
-          color: const Color(0xFF0D1829),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: color.withValues(alpha: 0.55)),
+          color: color.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: color.withValues(alpha: 0.22)),
         ),
         child: Row(mainAxisSize: MainAxisSize.min, children: [
           Icon(icon, color: color, size: 12),
           const SizedBox(width: 5),
-          Flexible(child: Text(label,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600))),
+          Flexible(child: Text(
+            label,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: color, fontSize: 11, fontWeight: FontWeight.w600),
+          )),
         ]),
       ),
     );

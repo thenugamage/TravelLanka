@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:share_plus/share_plus.dart';
+import '../screens/emergency_screen.dart';
 import '../screens/itinerary_map_screen.dart';
 import '../services/api_service.dart';
 import 'transport_comparison_card.dart';
@@ -165,10 +166,6 @@ class _ItineraryCardState extends State<ItineraryCard> {
   int _selectedDay = 0;
   bool _showBreakdown = false;
 
-  // Nearby services: destination name → fetched data (null = not fetched yet)
-  final Map<String, Map<String, dynamic>?> _servicesCache = {};
-  final Set<String> _loadingServices = {};
-
   // Weather: destination name → fetched data (null = fetch failed)
   final Map<String, Map<String, dynamic>?> _weatherCache = {};
   final Set<String> _loadingWeather = {};
@@ -201,14 +198,28 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
     return Container(
       decoration: BoxDecoration(
-        color: const Color(0xFF1A2035),
-        borderRadius: BorderRadius.circular(20),
+        color: const Color(0xFF0F1525),
+        borderRadius: BorderRadius.circular(22),
         border: Border.all(
           color: isOver
-              ? Colors.red.withValues(alpha: 0.5)
-              : const Color(0xFF2176FF).withValues(alpha: 0.4),
-          width: 1.2,
+              ? Colors.red.withValues(alpha: 0.20)
+              : const Color(0xFF2176FF).withValues(alpha: 0.14),
+          width: 1,
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.40),
+            blurRadius: 32,
+            offset: const Offset(0, 12),
+          ),
+          BoxShadow(
+            color: isOver
+                ? Colors.red.withValues(alpha: 0.07)
+                : const Color(0xFF2176FF).withValues(alpha: 0.07),
+            blurRadius: 16,
+            offset: const Offset(0, 4),
+          ),
+        ],
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -259,29 +270,26 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final delta = widget.costDelta;
     final hasDelta = delta != null && delta.abs() > 0;
     final deltaIsUp = hasDelta && delta > 0;
+    final pct = budget > 0 ? (total / budget).clamp(0.0, 1.0).toDouble() : 0.0;
 
     return Container(
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
         gradient: LinearGradient(
           colors: isOver
-              ? [const Color(0xFF3A1A1A), const Color(0xFF2A1515)]
-              : [const Color(0xFF1A2A40), const Color(0xFF152235)],
+              ? [const Color(0xFF2A0E0E), const Color(0xFF1A0808)]
+              : [const Color(0xFF0F1E36), const Color(0xFF0A1628)],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
-        borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: const BorderRadius.vertical(top: Radius.circular(22)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
-              const Icon(
-                Icons.map_outlined,
-                color: Color(0xFF33A1FD),
-                size: 18,
-              ),
+              const Icon(Icons.map_outlined, color: Color(0xFF33A1FD), size: 16),
               const SizedBox(width: 8),
               Text(
                 '$numDays-Day Sri Lanka Itinerary',
@@ -289,6 +297,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
                   color: Color(0xFFFDFFFC),
                   fontSize: 14,
                   fontWeight: FontWeight.w700,
+                  letterSpacing: 0.1,
                 ),
               ),
               const Spacer(),
@@ -297,10 +306,10 @@ class _ItineraryCardState extends State<ItineraryCard> {
                 const SizedBox(width: 6),
               ],
               _statusBadge(isOver),
-              const SizedBox(width: 6),
+              const SizedBox(width: 8),
               GestureDetector(
                 onTap: _shareItinerary,
-                child: const Icon(Icons.ios_share_outlined, color: Color(0xFF9AA5C4), size: 18),
+                child: const Icon(Icons.ios_share_outlined, color: Color(0xFF9AA5C4), size: 17),
               ),
             ],
           ),
@@ -308,37 +317,70 @@ class _ItineraryCardState extends State<ItineraryCard> {
             const SizedBox(height: 8),
             _costDeltaRow(delta, deltaIsUp),
           ],
-          const SizedBox(height: 12),
-          ClipRRect(
-            borderRadius: BorderRadius.circular(4),
-            child: LinearProgressIndicator(
-              value: isOver ? 1.0 : (total / budget).clamp(0.0, 1.0),
-              backgroundColor: const Color(0xFF2176FF).withValues(alpha: 0.18),
-              valueColor: AlwaysStoppedAnimation<Color>(
-                isOver ? Colors.redAccent : const Color(0xFF40C9A2),
-              ),
-              minHeight: 6,
-            ),
-          ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 14),
+          // Budget display
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                'Total: LKR ${_fmt(total)}',
-                style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text(
+                    'Total Cost',
+                    style: TextStyle(color: Color(0xFF6B7A99), fontSize: 10, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    'LKR ${_fmt(total)}',
+                    style: const TextStyle(
+                      color: Color(0xFFFDFFFC),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.2,
+                    ),
+                  ),
+                ],
               ),
-              Text(
-                isOver
-                    ? 'Over by LKR ${_fmt(remaining.abs())}'
-                    : 'Remaining: LKR ${_fmt(remaining)}',
-                style: TextStyle(
-                  color: isOver ? Colors.redAccent : const Color(0xFF40C9A2),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w600,
-                ),
+              Column(
+                crossAxisAlignment: CrossAxisAlignment.end,
+                children: [
+                  Text(
+                    isOver ? 'Over Budget' : 'Remaining',
+                    style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10, letterSpacing: 0.5),
+                  ),
+                  const SizedBox(height: 2),
+                  Text(
+                    isOver
+                        ? '-LKR ${_fmt(remaining.abs())}'
+                        : 'LKR ${_fmt(remaining)}',
+                    style: TextStyle(
+                      color: isOver ? Colors.redAccent : const Color(0xFF40C9A2),
+                      fontSize: 15,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                ],
               ),
             ],
+          ),
+          const SizedBox(height: 10),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(6),
+            child: LinearProgressIndicator(
+              value: isOver ? 1.0 : pct,
+              backgroundColor: Colors.white.withValues(alpha: 0.07),
+              valueColor: AlwaysStoppedAnimation<Color>(
+                isOver ? Colors.redAccent : const Color(0xFF40C9A2),
+              ),
+              minHeight: 7,
+            ),
+          ),
+          const SizedBox(height: 5),
+          Text(
+            isOver
+                ? 'Budget exceeded by ${((total / budget - 1) * 100).toStringAsFixed(0)}%'
+                : '${(pct * 100).toStringAsFixed(0)}% of budget used',
+            style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10),
           ),
         ],
       ),
@@ -349,9 +391,9 @@ class _ItineraryCardState extends State<ItineraryCard> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
       decoration: BoxDecoration(
-        color: const Color(0xFFFFB347).withValues(alpha: 0.15),
+        color: const Color(0xFFFFB347).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFFFFB347).withValues(alpha: 0.7), width: 0.8),
+        border: Border.all(color: const Color(0xFFFFB347).withValues(alpha: 0.6), width: 0.8),
       ),
       child: const Row(
         mainAxisSize: MainAxisSize.min,
@@ -378,7 +420,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
       decoration: BoxDecoration(
         color: color.withValues(alpha: 0.08),
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: color.withValues(alpha: 0.3)),
+        border: Border.all(color: color.withValues(alpha: 0.28)),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -401,16 +443,20 @@ class _ItineraryCardState extends State<ItineraryCard> {
       ),
       child: Container(
         margin: const EdgeInsets.fromLTRB(14, 10, 14, 2),
-        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
         decoration: BoxDecoration(
-          color: const Color(0xFF2176FF).withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-              color: const Color(0xFF2176FF).withValues(alpha: 0.30)),
+          gradient: LinearGradient(
+            colors: [
+              const Color(0xFF2176FF).withValues(alpha: 0.10),
+              const Color(0xFF33A1FD).withValues(alpha: 0.06),
+            ],
+          ),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.22)),
         ),
         child: const Row(
           children: [
-            Icon(Icons.map_outlined, color: Color(0xFF33A1FD), size: 15),
+            Icon(Icons.map_outlined, color: Color(0xFF33A1FD), size: 16),
             SizedBox(width: 8),
             Text(
               'View Trip on Map',
@@ -433,8 +479,8 @@ class _ItineraryCardState extends State<ItineraryCard> {
       padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
       decoration: BoxDecoration(
         color: isOver
-            ? Colors.red.withValues(alpha: 0.15)
-            : const Color(0xFF40C9A2).withValues(alpha: 0.15),
+            ? Colors.red.withValues(alpha: 0.12)
+            : const Color(0xFF40C9A2).withValues(alpha: 0.12),
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
           color: isOver ? Colors.redAccent : const Color(0xFF40C9A2),
@@ -457,36 +503,42 @@ class _ItineraryCardState extends State<ItineraryCard> {
   Widget _buildDayTabs(List days) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      padding: const EdgeInsets.fromLTRB(14, 12, 14, 0),
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 0),
       child: Row(
         children: List.generate(days.length, (i) {
           final day = days[i] as Map<String, dynamic>;
           final selected = _selectedDay == i;
           return GestureDetector(
             onTap: () => setState(() => _selectedDay = i),
-            child: Container(
+            child: AnimatedContainer(
+              duration: const Duration(milliseconds: 200),
               margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 7),
+              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
               decoration: BoxDecoration(
                 gradient: selected
                     ? const LinearGradient(
                         colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
                       )
                     : null,
-                color: selected
-                    ? null
-                    : const Color(0xFF2176FF).withValues(alpha: 0.10),
+                color: selected ? null : const Color(0xFF2176FF).withValues(alpha: 0.08),
                 borderRadius: BorderRadius.circular(20),
                 border: Border.all(
-                  color: selected
-                      ? Colors.transparent
-                      : const Color(0xFF2176FF).withValues(alpha: 0.3),
+                  color: selected ? Colors.transparent : const Color(0xFF2176FF).withValues(alpha: 0.22),
                 ),
+                boxShadow: selected
+                    ? [
+                        BoxShadow(
+                          color: const Color(0xFF2176FF).withValues(alpha: 0.42),
+                          blurRadius: 14,
+                          offset: const Offset(0, 4),
+                        ),
+                      ]
+                    : null,
               ),
               child: Text(
                 'Day ${day['day']}',
                 style: TextStyle(
-                  color: selected ? Colors.white : const Color(0xFFCCCCCC),
+                  color: selected ? Colors.white : const Color(0xFF9AA5C4),
                   fontSize: 12,
                   fontWeight: selected ? FontWeight.w700 : FontWeight.w500,
                 ),
@@ -525,7 +577,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
     }
 
     return Padding(
-      padding: const EdgeInsets.fromLTRB(14, 10, 14, 4),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 4),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -537,7 +589,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
               toPlace: incomingLeg['to_place'] as String? ?? '',
               currentMode: incomingLeg['transport_type'] as String?,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
           ],
           // Step-by-step guidance card
           if (guidance != null && guidance.isNotEmpty) ...[
@@ -548,29 +600,58 @@ class _ItineraryCardState extends State<ItineraryCard> {
               label: 'How to Get There',
               body: guidance,
             ),
-            const SizedBox(height: 8),
+            const SizedBox(height: 10),
           ],
-          Row(
-            children: [
-              const Icon(Icons.location_on, color: Color(0xFF33A1FD), size: 15),
-              const SizedBox(width: 4),
-              Expanded(
-                child: Text(
-                  base,
-                  style: const TextStyle(
-                    color: Color(0xFFFDFFFC),
-                    fontSize: 13,
-                    fontWeight: FontWeight.w700,
+          // Location + day cost row
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+            decoration: BoxDecoration(
+              color: Colors.white.withValues(alpha: 0.03),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.white.withValues(alpha: 0.06)),
+            ),
+            child: Row(
+              children: [
+                Container(
+                  width: 28,
+                  height: 28,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF33A1FD).withValues(alpha: 0.15),
+                  ),
+                  child: const Icon(Icons.location_on, color: Color(0xFF33A1FD), size: 14),
+                ),
+                const SizedBox(width: 10),
+                Expanded(
+                  child: Text(
+                    base,
+                    style: const TextStyle(
+                      color: Color(0xFFFDFFFC),
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                    ),
                   ),
                 ),
-              ),
-              Text(
-                'LKR ${_fmt(dayCost)}',
-                style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 11),
-              ),
-            ],
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF40C9A2).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.25)),
+                  ),
+                  child: Text(
+                    'LKR ${_fmt(dayCost)}',
+                    style: const TextStyle(
+                      color: Color(0xFF40C9A2),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                ),
+              ],
+            ),
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildWeatherTile(day),
           if (hotel != null) _buildHotelCard(hotel),
           if (morning.isNotEmpty) ...[
@@ -611,7 +692,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
               body: foodTips,
             ),
           ],
-          const SizedBox(height: 8),
+          const SizedBox(height: 10),
           _buildNearbyServicesPanel(day),
         ],
       ),
@@ -649,22 +730,21 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final isLoading = _loadingWeather.contains(dest);
     if (isLoading) {
       return Container(
-        margin: const EdgeInsets.only(bottom: 8),
-        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+        margin: const EdgeInsets.only(bottom: 10),
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF33A1FD).withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(color: const Color(0xFF33A1FD).withValues(alpha: 0.20)),
+          color: const Color(0xFF33A1FD).withValues(alpha: 0.05),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF33A1FD).withValues(alpha: 0.15)),
         ),
         child: const Row(
           children: [
             SizedBox(
-              width: 14,
-              height: 14,
+              width: 14, height: 14,
               child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFF33A1FD)),
             ),
             SizedBox(width: 10),
-            Text('Loading weather…', style: TextStyle(color: Color(0xFF888888), fontSize: 12)),
+            Text('Loading weather…', style: TextStyle(color: Color(0xFF6B7A99), fontSize: 12)),
           ],
         ),
       );
@@ -687,12 +767,19 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final outdoorIcon = isOutdoor ? Icons.wb_sunny_outlined : Icons.umbrella_outlined;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.only(bottom: 10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: accent.withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: accent.withValues(alpha: 0.28)),
+        gradient: LinearGradient(
+          colors: [
+            accent.withValues(alpha: 0.08),
+            const Color(0xFF0F1525),
+          ],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: accent.withValues(alpha: 0.22)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.center,
@@ -701,14 +788,14 @@ class _ItineraryCardState extends State<ItineraryCard> {
           if (icon != null)
             Image.network(
               'https://openweathermap.org/img/wn/$icon@2x.png',
-              width: 40,
-              height: 40,
+              width: 46,
+              height: 46,
               errorBuilder: (_, _, _) =>
-                  Icon(Icons.wb_cloudy_outlined, color: accent, size: 28),
+                  Icon(Icons.wb_cloudy_outlined, color: accent, size: 32),
             )
           else
-            Icon(Icons.wb_sunny_outlined, color: accent, size: 28),
-          const SizedBox(width: 8),
+            Icon(Icons.wb_sunny_outlined, color: accent, size: 32),
+          const SizedBox(width: 10),
           // Temp + condition
           Expanded(
             child: Column(
@@ -721,44 +808,44 @@ class _ItineraryCardState extends State<ItineraryCard> {
                         '${temp.toStringAsFixed(0)}°C',
                         style: const TextStyle(
                           color: Color(0xFFFDFFFC),
-                          fontSize: 15,
-                          fontWeight: FontWeight.w700,
+                          fontSize: 20,
+                          fontWeight: FontWeight.w800,
+                          letterSpacing: -0.5,
                         ),
                       ),
                     if (temp != null && feelsLike != null)
                       Text(
                         '  feels ${feelsLike.toStringAsFixed(0)}°',
-                        style: const TextStyle(color: Color(0xFF888888), fontSize: 11),
-                      ),
-                    if (temp != null) const SizedBox(width: 6),
-                    if (condition.isNotEmpty)
-                      Text(
-                        condition,
-                        style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12),
+                        style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 11),
                       ),
                   ],
                 ),
-                const SizedBox(height: 2),
+                if (condition.isNotEmpty)
+                  Text(
+                    condition,
+                    style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12, height: 1.3),
+                  ),
+                const SizedBox(height: 3),
                 Row(
                   children: [
                     if (humidity != null) ...[
                       Icon(Icons.water_drop_outlined, color: const Color(0xFF33A1FD), size: 11),
                       const SizedBox(width: 2),
-                      Text('$humidity%', style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                      Text('$humidity%', style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10)),
                       const SizedBox(width: 8),
                     ],
                     if (windSpeed != null) ...[
-                      Icon(Icons.air, color: const Color(0xFF888888), size: 11),
+                      Icon(Icons.air, color: const Color(0xFF6B7A99), size: 11),
                       const SizedBox(width: 2),
                       Text('${windSpeed.toStringAsFixed(1)} m/s',
-                          style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                          style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10)),
                       const SizedBox(width: 8),
                     ],
                     if (description.isNotEmpty)
                       Flexible(
                         child: Text(
                           description,
-                          style: const TextStyle(color: Color(0xFF666666), fontSize: 10),
+                          style: const TextStyle(color: Color(0xFF555566), fontSize: 10),
                           overflow: TextOverflow.ellipsis,
                         ),
                       ),
@@ -769,21 +856,24 @@ class _ItineraryCardState extends State<ItineraryCard> {
           ),
           // Outdoor/indoor recommendation badge
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.12),
-              borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: accent.withValues(alpha: 0.35)),
+              borderRadius: BorderRadius.circular(10),
+              border: Border.all(color: accent.withValues(alpha: 0.30)),
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                Icon(outdoorIcon, color: accent, size: 13),
-                const SizedBox(height: 2),
-                Text(
-                  outdoorLabel,
-                  style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w600),
-                  textAlign: TextAlign.center,
+                Icon(outdoorIcon, color: accent, size: 14),
+                const SizedBox(height: 3),
+                SizedBox(
+                  width: 60,
+                  child: Text(
+                    outdoorLabel,
+                    style: TextStyle(color: accent, fontSize: 9, fontWeight: FontWeight.w600),
+                    textAlign: TextAlign.center,
+                  ),
                 ),
               ],
             ),
@@ -793,191 +883,68 @@ class _ItineraryCardState extends State<ItineraryCard> {
     );
   }
 
-  // ── Nearby services panel ─────────────────────────────────────────────────
-
-  Future<void> _fetchServices(
-      String destination, double lat, double lng) async {
-    if (_servicesCache.containsKey(destination) ||
-        _loadingServices.contains(destination)) {
-      return;
-    }
-    if (!mounted) { return; }
-    setState(() => _loadingServices.add(destination));
-    try {
-      final full =
-          await ApiService.getNearbyPlaces(lat: lat, lng: lng, radius: 3000);
-      // Keep only the three service categories relevant to safety/health.
-      final data = <String, dynamic>{
-        'hospitals': full['hospitals'] ?? [],
-        'police': full['police'] ?? [],
-        'pharmacies': full['pharmacies'] ?? [],
-      };
-      if (mounted) setState(() => _servicesCache[destination] = data);
-    } catch (_) {
-      if (mounted) setState(() => _servicesCache[destination] = null);
-    } finally {
-      if (mounted) setState(() => _loadingServices.remove(destination));
-    }
-  }
+  // ── Nearby services panel — opens EmergencyScreen for the day's destination ──
 
   Widget _buildNearbyServicesPanel(Map<String, dynamic> day) {
     final base = day['base'] as String? ?? '';
     final lat = (day['base_lat'] as num?)?.toDouble();
     final lng = (day['base_lng'] as num?)?.toDouble();
 
-    // No coordinates → can't query real places; hide the panel.
     if (lat == null || lng == null) return const SizedBox.shrink();
 
-    final loaded = _servicesCache.containsKey(base);
-    final loading = _loadingServices.contains(base);
-    final data = _servicesCache[base];
-
-    if (!loaded && !loading) {
-      return GestureDetector(
-        onTap: () => _fetchServices(base, lat, lng),
-        child: Container(
-          padding:
-              const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
-          decoration: BoxDecoration(
-            color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
-            borderRadius: BorderRadius.circular(10),
-            border: Border.all(
-                color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
-          ),
-          child: const Row(
-            children: [
-              Icon(Icons.local_hospital_outlined,
-                  color: Color(0xFF9B59B6), size: 14),
-              SizedBox(width: 8),
-              Text('Show Nearby Services',
-                  style: TextStyle(
-                      color: Color(0xFF9B59B6),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600)),
-              Spacer(),
-              Icon(Icons.chevron_right,
-                  color: Color(0xFF9B59B6), size: 16),
-            ],
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(
+          builder: (_) => EmergencyScreen(
+            presetLat: lat,
+            presetLng: lng,
+            presetLocationName: base,
           ),
         ),
-      );
-    }
-
-    if (loading) {
-      return Container(
-        padding:
-            const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
+      ),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
         decoration: BoxDecoration(
-          color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(10),
-          border: Border.all(
-              color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
+          color: const Color(0xFF9B59B6).withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(13),
+          border: Border.all(color: const Color(0xFF9B59B6).withValues(alpha: 0.22)),
         ),
-        child: const Row(
+        child: Row(
           children: [
-            SizedBox(
-                width: 14,
-                height: 14,
-                child: CircularProgressIndicator(
-                    strokeWidth: 2, color: Color(0xFF9B59B6))),
-            SizedBox(width: 10),
-            Text('Loading nearby services…',
-                style: TextStyle(
-                    color: Color(0xFF9B59B6), fontSize: 12)),
-          ],
-        ),
-      );
-    }
-
-    if (data == null) return const SizedBox.shrink();
-
-    return Container(
-      padding: const EdgeInsets.all(10),
-      decoration: BoxDecoration(
-        color: const Color(0xFF9B59B6).withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-            color: const Color(0xFF9B59B6).withValues(alpha: 0.30)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Row(
-            children: [
-              Icon(Icons.local_hospital_outlined,
-                  color: Color(0xFF9B59B6), size: 14),
-              SizedBox(width: 6),
-              Text('Nearby Essential Services',
-                  style: TextStyle(
-                      color: Color(0xFF9B59B6),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700)),
-            ],
-          ),
-          const SizedBox(height: 8),
-          _serviceSection('Hospitals', Icons.local_hospital_outlined,
-              data['hospitals']),
-          _serviceSection(
-              'Police', Icons.local_police_outlined, data['police']),
-          _serviceSection('Pharmacies', Icons.medication_outlined,
-              data['pharmacies']),
-        ],
-      ),
-    );
-  }
-
-  Widget _serviceSection(
-      String title, IconData icon, dynamic items) {
-    final list =
-        (items as List?)?.cast<Map<String, dynamic>>() ?? [];
-    if (list.isEmpty) return const SizedBox.shrink();
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 6),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Icon(icon, color: const Color(0xFF9B59B6), size: 12),
-              const SizedBox(width: 5),
-              Text(title,
-                  style: const TextStyle(
-                      color: Color(0xFFCCCCCC),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600)),
-            ],
-          ),
-          const SizedBox(height: 3),
-          ...list.map((place) {
-            final name = place['name'] as String? ?? '—';
-            final openNow = place['open_now'] as bool?;
-            return Padding(
-              padding: const EdgeInsets.only(left: 8, bottom: 3),
-              child: Row(
+            Container(
+              width: 30, height: 30,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: const Color(0xFF9B59B6).withValues(alpha: 0.14),
+              ),
+              child: const Icon(Icons.local_hospital_outlined,
+                  color: Color(0xFF9B59B6), size: 15),
+            ),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Expanded(
-                    child: Text('• $name',
-                        style: const TextStyle(
-                            color: Color(0xFF999999),
-                            fontSize: 11,
-                            height: 1.4)),
+                  const Text(
+                    'Nearby Essential Services',
+                    style: TextStyle(
+                        color: Color(0xFF9B59B6),
+                        fontSize: 12,
+                        fontWeight: FontWeight.w700),
                   ),
-                  if (openNow != null)
-                    Text(
-                      openNow ? 'Open' : 'Closed',
-                      style: TextStyle(
-                        color: openNow
-                            ? const Color(0xFF40C9A2)
-                            : Colors.redAccent,
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                      ),
-                    ),
+                  Text(
+                    'Hospitals · Pharmacies · Police near $base',
+                    style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10),
+                    overflow: TextOverflow.ellipsis,
+                  ),
                 ],
               ),
-            );
-          }),
-        ],
+            ),
+            const Icon(Icons.arrow_forward_ios_rounded,
+                color: Color(0xFF9B59B6), size: 12),
+          ],
+        ),
       ),
     );
   }
@@ -992,17 +959,25 @@ class _ItineraryCardState extends State<ItineraryCard> {
     required String body,
   }) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: bgColor.withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: bgColor.withValues(alpha: 0.30)),
+        color: bgColor.withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: bgColor.withValues(alpha: 0.22)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(icon, color: iconColor, size: 14),
-          const SizedBox(width: 8),
+          Container(
+            width: 26,
+            height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: iconColor.withValues(alpha: 0.15),
+            ),
+            child: Icon(icon, color: iconColor, size: 13),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1015,13 +990,13 @@ class _ItineraryCardState extends State<ItineraryCard> {
                     fontWeight: FontWeight.w700,
                   ),
                 ),
-                const SizedBox(height: 3),
+                const SizedBox(height: 4),
                 Text(
                   body,
                   style: const TextStyle(
                     color: Color(0xFFCCCCCC),
                     fontSize: 12,
-                    height: 1.4,
+                    height: 1.5,
                   ),
                 ),
               ],
@@ -1036,11 +1011,11 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
   Widget _buildSchedule(List slots) {
     return Container(
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFF40C9A2).withValues(alpha: 0.06),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.28)),
+        color: const Color(0xFF40C9A2).withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.20)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -1049,10 +1024,11 @@ class _ItineraryCardState extends State<ItineraryCard> {
             children: [
               Icon(Icons.schedule_outlined, color: Color(0xFF40C9A2), size: 14),
               SizedBox(width: 6),
-              Text('Daily Schedule', style: TextStyle(color: Color(0xFF40C9A2), fontSize: 11, fontWeight: FontWeight.w700)),
+              Text('Daily Schedule',
+                  style: TextStyle(color: Color(0xFF40C9A2), fontSize: 11, fontWeight: FontWeight.w700)),
             ],
           ),
-          const SizedBox(height: 8),
+          const SizedBox(height: 12),
           ...slots.map<Widget>((s) {
             final slot = s as Map<String, dynamic>;
             final time = slot['time'] as String? ?? '';
@@ -1060,26 +1036,59 @@ class _ItineraryCardState extends State<ItineraryCard> {
             final duration = slot['duration'] as String? ?? '';
             final notes = slot['notes'] as String?;
             return Padding(
-              padding: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.only(bottom: 10),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   SizedBox(
-                    width: 72,
-                    child: Text(time, style: const TextStyle(color: Color(0xFF40C9A2), fontSize: 10, fontWeight: FontWeight.w700)),
+                    width: 68,
+                    child: Text(time,
+                        style: const TextStyle(
+                          color: Color(0xFF40C9A2),
+                          fontSize: 10,
+                          fontWeight: FontWeight.w700,
+                        )),
                   ),
-                  Container(width: 1, height: 36, color: const Color(0xFF40C9A2).withValues(alpha: 0.3), margin: const EdgeInsets.only(right: 10)),
+                  // Timeline dot + connector
+                  Column(
+                    children: [
+                      Container(
+                        width: 7, height: 7,
+                        decoration: const BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Color(0xFF40C9A2),
+                        ),
+                      ),
+                      Container(
+                        width: 1, height: 30,
+                        color: const Color(0xFF40C9A2).withValues(alpha: 0.20),
+                        margin: const EdgeInsets.symmetric(vertical: 2),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(activity, style: const TextStyle(color: Color(0xFFE6E6E6), fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(activity,
+                            style: const TextStyle(
+                                color: Color(0xFFE6E6E6),
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600)),
                         Row(
                           children: [
-                            Text(duration, style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                            Text(duration,
+                                style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10)),
                             if (notes != null && notes.isNotEmpty) ...[
-                              const Text('  •  ', style: TextStyle(color: Color(0xFF555555), fontSize: 10)),
-                              Expanded(child: Text(notes, style: const TextStyle(color: Color(0xFF888888), fontSize: 10), overflow: TextOverflow.ellipsis)),
+                              const Text('  ·  ',
+                                  style: TextStyle(color: Color(0xFF444455), fontSize: 10)),
+                              Expanded(
+                                child: Text(notes,
+                                    style: const TextStyle(
+                                        color: Color(0xFF6B7A99), fontSize: 10),
+                                    overflow: TextOverflow.ellipsis),
+                              ),
                             ],
                           ],
                         ),
@@ -1116,19 +1125,40 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final durLabel = mins < 60 ? '${mins}min' : '${hours.toStringAsFixed(1)}h';
 
     return Container(
-      margin: const EdgeInsets.fromLTRB(14, 4, 14, 4),
-      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+      margin: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
       decoration: BoxDecoration(
-        color: const Color(0xFF40C9A2).withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.35)),
+        gradient: LinearGradient(
+          colors: [
+            const Color(0xFF40C9A2).withValues(alpha: 0.08),
+            const Color(0xFF40C9A2).withValues(alpha: 0.04),
+          ],
+        ),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.28)),
       ),
       child: Row(
         children: [
-          const Icon(Icons.home_outlined, color: Color(0xFF40C9A2), size: 14),
-          const SizedBox(width: 8),
-          Icon(icon, color: const Color(0xFF40C9A2), size: 14),
-          const SizedBox(width: 8),
+          Container(
+            width: 32,
+            height: 32,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF40C9A2).withValues(alpha: 0.15),
+            ),
+            child: const Icon(Icons.home_outlined, color: Color(0xFF40C9A2), size: 15),
+          ),
+          const SizedBox(width: 10),
+          Container(
+            width: 28,
+            height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF40C9A2).withValues(alpha: 0.10),
+            ),
+            child: Icon(icon, color: const Color(0xFF40C9A2), size: 14),
+          ),
+          const SizedBox(width: 10),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
@@ -1142,7 +1172,7 @@ class _ItineraryCardState extends State<ItineraryCard> {
                   ),
                 ),
                 Text(
-                  '$from → $to  •  $durLabel  •  LKR ${_fmt(cost)}',
+                  '$from → $to  ·  $durLabel  ·  LKR ${_fmt(cost)}',
                   style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 11),
                 ),
               ],
@@ -1160,77 +1190,95 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final price = (hotel['price_per_night_lkr'] as num?)?.toDouble();
     final rating = (hotel['rating'] as num?)?.toDouble();
     final photoUrl = hotel['photo_url'] as String?;
+    final hasPhoto = photoUrl != null && photoUrl.isNotEmpty;
 
     return Container(
-      margin: const EdgeInsets.only(bottom: 8),
+      margin: const EdgeInsets.only(bottom: 10),
+      height: hasPhoto ? 140 : 58,
       decoration: BoxDecoration(
-        color: const Color(0xFF0E1320),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(
-          color: const Color(0xFFA3F7B5).withValues(alpha: 0.3),
-        ),
+        color: const Color(0xFF141C2E),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: const Color(0xFFA3F7B5).withValues(alpha: 0.18)),
       ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          if (photoUrl != null && photoUrl.isNotEmpty)
-            ClipRRect(
-              borderRadius: const BorderRadius.vertical(
-                top: Radius.circular(12),
-              ),
-              child: Image.network(
+      child: ClipRRect(
+        borderRadius: BorderRadius.circular(16),
+        child: Stack(
+          fit: StackFit.expand,
+          children: [
+            if (hasPhoto)
+              Image.network(
                 photoUrl,
-                height: 110,
-                width: double.infinity,
                 fit: BoxFit.cover,
                 errorBuilder: (_, _, _) => const SizedBox.shrink(),
               ),
-            ),
-          Padding(
-            padding: const EdgeInsets.all(10),
-            child: Row(
-              children: [
-                const Icon(Icons.hotel, color: Color(0xFFA3F7B5), size: 15),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    name,
-                    style: const TextStyle(
-                      color: Color(0xFFE6E6E6),
-                      fontSize: 12,
-                      fontWeight: FontWeight.w600,
-                    ),
+            // Gradient overlay for readability
+            if (hasPhoto)
+              Container(
+                decoration: BoxDecoration(
+                  gradient: LinearGradient(
+                    begin: Alignment.topCenter,
+                    end: Alignment.bottomCenter,
+                    colors: [
+                      Colors.transparent,
+                      Colors.black.withValues(alpha: 0.72),
+                    ],
+                    stops: const [0.3, 1.0],
                   ),
                 ),
-                if (rating != null) ...[
-                  const Icon(
-                    Icons.star_rounded,
-                    color: Color(0xFFFFD700),
-                    size: 12,
-                  ),
-                  const SizedBox(width: 2),
-                  Text(
-                    rating.toStringAsFixed(1),
-                    style: const TextStyle(
-                      color: Color(0xFFCCCCCC),
-                      fontSize: 11,
+              ),
+            // Content
+            Positioned(
+              bottom: 0,
+              left: 0,
+              right: 0,
+              child: Padding(
+                padding: const EdgeInsets.all(12),
+                child: Row(
+                  children: [
+                    Icon(
+                      Icons.hotel,
+                      color: hasPhoto ? Colors.white70 : const Color(0xFFA3F7B5),
+                      size: 14,
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                ],
-                if (price != null)
-                  Text(
-                    'LKR ${_fmt(price)}/night',
-                    style: const TextStyle(
-                      color: Color(0xFF40C9A2),
-                      fontSize: 11,
-                      fontWeight: FontWeight.w600,
+                    const SizedBox(width: 6),
+                    Expanded(
+                      child: Text(
+                        name,
+                        style: TextStyle(
+                          color: hasPhoto ? Colors.white : const Color(0xFFE6E6E6),
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                        ),
+                        overflow: TextOverflow.ellipsis,
+                      ),
                     ),
-                  ),
-              ],
+                    if (rating != null) ...[
+                      const Icon(Icons.star_rounded, color: Color(0xFFFFD700), size: 12),
+                      const SizedBox(width: 2),
+                      Text(
+                        rating.toStringAsFixed(1),
+                        style: TextStyle(
+                          color: hasPhoto ? Colors.white70 : const Color(0xFFCCCCCC),
+                          fontSize: 11,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    if (price != null)
+                      Text(
+                        'LKR ${_fmt(price)}/night',
+                        style: const TextStyle(
+                          color: Color(0xFF40C9A2),
+                          fontSize: 11,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
             ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }
@@ -1266,37 +1314,55 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final color = _catColors[cat] ?? const Color(0xFF33A1FD);
     final photoUrl = a['photo_url'] as String?;
 
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 3),
+    return Container(
+      margin: const EdgeInsets.symmetric(vertical: 4),
+      padding: const EdgeInsets.all(10),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.04),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: color.withValues(alpha: 0.14)),
+      ),
       child: Row(
         children: [
-          if (photoUrl != null && photoUrl.isNotEmpty)
-            ClipRRect(
-              borderRadius: BorderRadius.circular(8),
-              child: Image.network(
-                photoUrl,
-                width: 48,
-                height: 48,
-                fit: BoxFit.cover,
-                errorBuilder: (_, _, _) => _attractionIconBox(color, icon),
-              ),
-            )
-          else
-            _attractionIconBox(color, icon),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              name,
-              style: const TextStyle(color: Color(0xFFE6E6E6), fontSize: 12),
-            ),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(10),
+            child: (photoUrl != null && photoUrl.isNotEmpty)
+                ? Image.network(
+                    photoUrl,
+                    width: 60,
+                    height: 60,
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => _attractionIconBox(color, icon),
+                  )
+                : _attractionIconBox(color, icon),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(6),
+          const SizedBox(width: 12),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  name,
+                  style: const TextStyle(
+                    color: Color(0xFFFDFFFC),
+                    fontSize: 13,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+                const SizedBox(height: 5),
+                Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                  decoration: BoxDecoration(
+                    color: color.withValues(alpha: 0.14),
+                    borderRadius: BorderRadius.circular(8),
+                  ),
+                  child: Text(
+                    cat,
+                    style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w600),
+                  ),
+                ),
+              ],
             ),
-            child: Text(cat, style: TextStyle(color: color, fontSize: 9)),
           ),
         ],
       ),
@@ -1305,13 +1371,13 @@ class _ItineraryCardState extends State<ItineraryCard> {
 
   Widget _attractionIconBox(Color color, IconData icon) {
     return Container(
-      width: 48,
-      height: 48,
+      width: 60,
+      height: 60,
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(8),
+        borderRadius: BorderRadius.circular(10),
         color: color.withValues(alpha: 0.12),
       ),
-      child: Icon(icon, color: color, size: 20),
+      child: Icon(icon, color: color, size: 24),
     );
   }
 
@@ -1332,18 +1398,23 @@ class _ItineraryCardState extends State<ItineraryCard> {
     final durLabel = mins < 60 ? '${mins}min' : '${hours.toStringAsFixed(1)}h';
 
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
       decoration: BoxDecoration(
-        color: const Color(0xFF0E1320),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFF33A1FD).withValues(alpha: 0.3),
-        ),
+        color: const Color(0xFF0A0F1E),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFF33A1FD).withValues(alpha: 0.22)),
       ),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF33A1FD), size: 14),
-          const SizedBox(width: 6),
+          Container(
+            width: 28, height: 28,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF33A1FD).withValues(alpha: 0.12),
+            ),
+            child: Icon(icon, color: const Color(0xFF33A1FD), size: 14),
+          ),
+          const SizedBox(width: 8),
           Expanded(
             child: Text(
               '$from → $to',
@@ -1357,8 +1428,8 @@ class _ItineraryCardState extends State<ItineraryCard> {
           ),
           const SizedBox(width: 6),
           Text(
-            '$durLabel  •  LKR ${_fmt(cost)}',
-            style: const TextStyle(color: Color(0xFF888888), fontSize: 10),
+            '$durLabel  ·  LKR ${_fmt(cost)}',
+            style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10),
           ),
         ],
       ),
@@ -1366,12 +1437,12 @@ class _ItineraryCardState extends State<ItineraryCard> {
   }
 
   Widget _timeLabel(String label) => Padding(
-    padding: const EdgeInsets.only(top: 6, bottom: 3),
+    padding: const EdgeInsets.only(top: 8, bottom: 4),
     child: Text(
       label,
       style: const TextStyle(
         color: Color(0xFF40C9A2),
-        fontSize: 11,
+        fontSize: 12,
         fontWeight: FontWeight.w600,
       ),
     ),
@@ -1380,52 +1451,52 @@ class _ItineraryCardState extends State<ItineraryCard> {
   // ── Cost breakdown ────────────────────────────────────────────────────────
 
   Widget _buildCostBreakdown(Map<String, dynamic> bd) {
+    final hotelAmt       = (bd['hotel_lkr'] as num?)?.toDouble() ?? 0;
+    final foodAmt        = (bd['food_lkr'] as num?)?.toDouble() ?? 0;
+    final activitiesAmt  = (bd['activities_lkr'] as num?)?.toDouble() ?? 0;
+    final transportAmt   = (bd['transport_lkr'] as num?)?.toDouble() ?? 0;
+    final returnAmt      = (bd['return_transport_lkr'] as num?)?.toDouble() ?? 0;
+    final fuelAmt        = (bd['fuel_cost_lkr'] as num?)?.toDouble() ?? 0;
+    final totalBd = hotelAmt + foodAmt + activitiesAmt + transportAmt + returnAmt + fuelAmt;
+
     return GestureDetector(
       onTap: () => setState(() => _showBreakdown = !_showBreakdown),
       child: Container(
-        margin: const EdgeInsets.fromLTRB(14, 4, 14, 14),
-        padding: const EdgeInsets.all(12),
+        margin: const EdgeInsets.fromLTRB(14, 6, 14, 14),
+        padding: const EdgeInsets.all(14),
         decoration: BoxDecoration(
-          color: const Color(0xFF2176FF).withValues(alpha: 0.07),
-          borderRadius: BorderRadius.circular(12),
-          border: Border.all(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.2),
-          ),
+          color: const Color(0xFF2176FF).withValues(alpha: 0.06),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(color: const Color(0xFF2176FF).withValues(alpha: 0.16)),
         ),
         child: Column(
           children: [
             Row(
               children: [
-                const Icon(Icons.bar_chart, color: Color(0xFF33A1FD), size: 14),
-                const SizedBox(width: 6),
+                const Icon(Icons.bar_chart_rounded, color: Color(0xFF33A1FD), size: 15),
+                const SizedBox(width: 7),
                 const Text(
                   'Cost Breakdown',
-                  style: TextStyle(
-                    color: Color(0xFFCCCCCC),
-                    fontSize: 12,
-                    fontWeight: FontWeight.w600,
-                  ),
+                  style: TextStyle(color: Color(0xFFCCCCCC), fontSize: 13, fontWeight: FontWeight.w600),
                 ),
                 const Spacer(),
                 Icon(
-                  _showBreakdown
-                      ? Icons.keyboard_arrow_up
-                      : Icons.keyboard_arrow_down,
+                  _showBreakdown ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
                   color: const Color(0xFF33A1FD),
-                  size: 16,
+                  size: 18,
                 ),
               ],
             ),
             if (_showBreakdown) ...[
-              const SizedBox(height: 10),
-              _bdRow('🏨  Hotels', bd['hotel_lkr']),
-              _bdRow('🍽️  Food', bd['food_lkr']),
-              _bdRow('🎭  Activities', bd['activities_lkr']),
-              _bdRow('🚌  Transport', bd['transport_lkr']),
-              if (((bd['return_transport_lkr'] as num?)?.toDouble() ?? 0) > 0)
-                _bdRow('🏠  Return Journey', bd['return_transport_lkr']),
-              if (((bd['fuel_cost_lkr'] as num?)?.toDouble() ?? 0) > 0)
-                _bdRow('⛽  Fuel (Private Vehicle)', bd['fuel_cost_lkr']),
+              const SizedBox(height: 14),
+              _bdRow('🏨  Hotels', hotelAmt, pct: totalBd > 0 ? hotelAmt / totalBd : 0),
+              _bdRow('🍽️  Food', foodAmt, pct: totalBd > 0 ? foodAmt / totalBd : 0),
+              _bdRow('🎭  Activities', activitiesAmt, pct: totalBd > 0 ? activitiesAmt / totalBd : 0),
+              _bdRow('🚌  Transport', transportAmt, pct: totalBd > 0 ? transportAmt / totalBd : 0),
+              if (returnAmt > 0)
+                _bdRow('🏠  Return Journey', returnAmt, pct: totalBd > 0 ? returnAmt / totalBd : 0),
+              if (fuelAmt > 0)
+                _bdRow('⛽  Fuel (Private Vehicle)', fuelAmt, pct: totalBd > 0 ? fuelAmt / totalBd : 0),
             ],
           ],
         ),
@@ -1433,23 +1504,35 @@ class _ItineraryCardState extends State<ItineraryCard> {
     );
   }
 
-  Widget _bdRow(String label, dynamic value) {
+  Widget _bdRow(String label, dynamic value, {double pct = 0}) {
     final amt = (value as num?)?.toDouble() ?? 0;
     return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
-        mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      padding: const EdgeInsets.only(bottom: 8),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            label,
-            style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Text(label, style: const TextStyle(color: Color(0xFFCCCCCC), fontSize: 12)),
+              Text(
+                'LKR ${_fmt(amt)}',
+                style: const TextStyle(
+                  color: Color(0xFFFDFFFC),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                ),
+              ),
+            ],
           ),
-          Text(
-            'LKR ${_fmt(amt)}',
-            style: const TextStyle(
-              color: Color(0xFFFDFFFC),
-              fontSize: 12,
-              fontWeight: FontWeight.w600,
+          const SizedBox(height: 4),
+          ClipRRect(
+            borderRadius: BorderRadius.circular(4),
+            child: LinearProgressIndicator(
+              value: pct.clamp(0.0, 1.0),
+              backgroundColor: Colors.white.withValues(alpha: 0.06),
+              valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFF2176FF)),
+              minHeight: 4,
             ),
           ),
         ],
@@ -1462,30 +1545,31 @@ class _ItineraryCardState extends State<ItineraryCard> {
   Widget _buildFeedback(String text) {
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 14),
-      padding: const EdgeInsets.all(10),
+      padding: const EdgeInsets.all(12),
       decoration: BoxDecoration(
-        color: const Color(0xFF40C9A2).withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(
-          color: const Color(0xFF40C9A2).withValues(alpha: 0.3),
-        ),
+        color: const Color(0xFF40C9A2).withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(13),
+        border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.22)),
       ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          const Icon(
-            Icons.lightbulb_outline,
-            color: Color(0xFF40C9A2),
-            size: 13,
+          Container(
+            width: 26, height: 26,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              color: const Color(0xFF40C9A2).withValues(alpha: 0.15),
+            ),
+            child: const Icon(Icons.lightbulb_outline, color: Color(0xFF40C9A2), size: 13),
           ),
-          const SizedBox(width: 6),
+          const SizedBox(width: 10),
           Expanded(
             child: Text(
               text,
               style: const TextStyle(
                 color: Color(0xFFCCCCCC),
                 fontSize: 12,
-                height: 1.4,
+                height: 1.5,
               ),
             ),
           ),
@@ -1507,28 +1591,29 @@ class _ItineraryCardState extends State<ItineraryCard> {
   Widget _buildRentalOptions(List options) {
     return Container(
       margin: const EdgeInsets.fromLTRB(14, 0, 14, 8),
-      padding: const EdgeInsets.all(12),
+      padding: const EdgeInsets.all(14),
       decoration: BoxDecoration(
-        color: const Color(0xFFFF6B35).withValues(alpha: 0.07),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: const Color(0xFFFF6B35).withValues(alpha: 0.30)),
+        color: const Color(0xFFFF6B35).withValues(alpha: 0.06),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: const Color(0xFFFF6B35).withValues(alpha: 0.22)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           const Row(
             children: [
-              Icon(Icons.directions_car_outlined, color: Color(0xFFFF6B35), size: 14),
-              SizedBox(width: 6),
+              Icon(Icons.directions_car_outlined, color: Color(0xFFFF6B35), size: 15),
+              SizedBox(width: 7),
               Text(
                 'Vehicle Rental Options',
-                style: TextStyle(color: Color(0xFFFF6B35), fontSize: 11, fontWeight: FontWeight.w700),
+                style: TextStyle(color: Color(0xFFFF6B35), fontSize: 12, fontWeight: FontWeight.w700),
               ),
               SizedBox(width: 6),
-              Text('(optional self-drive)', style: TextStyle(color: Color(0xFF888888), fontSize: 10)),
+              Text('(optional self-drive)',
+                  style: TextStyle(color: Color(0xFF6B7A99), fontSize: 10)),
             ],
           ),
-          const SizedBox(height: 10),
+          const SizedBox(height: 12),
           ...options.map<Widget>((opt) {
             final o = opt as Map<String, dynamic>;
             final type = (o['vehicle_type'] as String? ?? 'Car');
@@ -1538,40 +1623,46 @@ class _ItineraryCardState extends State<ItineraryCard> {
             final iconKey = type.toLowerCase().replaceAll(' ', '_');
             final icon = _vehicleIcons[iconKey] ?? Icons.directions_car_outlined;
             return Container(
-              margin: const EdgeInsets.only(bottom: 7),
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+              margin: const EdgeInsets.only(bottom: 8),
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
               decoration: BoxDecoration(
-                color: const Color(0xFF0E1320),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(color: const Color(0xFFFF6B35).withValues(alpha: 0.20)),
+                color: const Color(0xFF0A0F1E),
+                borderRadius: BorderRadius.circular(12),
+                border: Border.all(color: const Color(0xFFFF6B35).withValues(alpha: 0.18)),
               ),
               child: Row(
                 children: [
                   Container(
-                    width: 30,
-                    height: 30,
+                    width: 34, height: 34,
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       color: const Color(0xFFFF6B35).withValues(alpha: 0.12),
                     ),
-                    child: Icon(icon, color: const Color(0xFFFF6B35), size: 15),
+                    child: Icon(icon, color: const Color(0xFFFF6B35), size: 16),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text(type, style: const TextStyle(color: Color(0xFFE6E6E6), fontSize: 12, fontWeight: FontWeight.w600)),
+                        Text(type,
+                            style: const TextStyle(
+                                color: Color(0xFFE6E6E6), fontSize: 12, fontWeight: FontWeight.w600)),
                         if (notes.isNotEmpty)
-                          Text(notes, style: const TextStyle(color: Color(0xFF888888), fontSize: 10, height: 1.3)),
+                          Text(notes,
+                              style: const TextStyle(
+                                  color: Color(0xFF6B7A99), fontSize: 10, height: 1.3)),
                       ],
                     ),
                   ),
                   Column(
                     crossAxisAlignment: CrossAxisAlignment.end,
                     children: [
-                      Text('LKR ${_fmt(total)}', style: const TextStyle(color: Color(0xFFFF6B35), fontSize: 12, fontWeight: FontWeight.w700)),
-                      Text('LKR ${_fmt(perDay)}/day', style: const TextStyle(color: Color(0xFF888888), fontSize: 10)),
+                      Text('LKR ${_fmt(total)}',
+                          style: const TextStyle(
+                              color: Color(0xFFFF6B35), fontSize: 12, fontWeight: FontWeight.w700)),
+                      Text('LKR ${_fmt(perDay)}/day',
+                          style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10)),
                     ],
                   ),
                 ],

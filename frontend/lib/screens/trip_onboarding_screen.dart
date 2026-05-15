@@ -322,9 +322,22 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
 
   void _showHint(String msg) {
     ScaffoldMessenger.of(context).showSnackBar(SnackBar(
-      content: Text(msg),
-      backgroundColor: const Color(0xFF2176FF),
+      content: Row(
+        children: [
+          const Icon(Icons.warning_amber_rounded, color: Colors.white, size: 18),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Text(
+              msg,
+              style: const TextStyle(color: Colors.white, fontWeight: FontWeight.w600, fontSize: 13),
+            ),
+          ),
+        ],
+      ),
+      backgroundColor: const Color(0xFFD98B5A),
       behavior: SnackBarBehavior.floating,
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 12),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
       duration: const Duration(seconds: 2),
     ));
   }
@@ -2118,12 +2131,12 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
                 ? LinearGradient(
                     colors: isLast
                         ? [const Color(0xFF40C9A2), const Color(0xFF6FDDB8)]
-                        : [const Color(0xFF2176FF), const Color(0xFF33A1FD)],
+                        : [const Color(0xFFD98B5A), const Color(0xFFEAA070)],
                     begin: Alignment.centerLeft, end: Alignment.centerRight,
                   )
                 : const LinearGradient(colors: [
-                    Color(0xFF2176FF),
-                    Color(0xFF33A1FD),
+                    Color(0xFFD98B5A),
+                    Color(0xFFEAA070),
                   ]),
             borderRadius: BorderRadius.circular(16),
             border: Border.all(
@@ -2131,7 +2144,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
               width: 1.5,
             ),
             boxShadow: _canGoNext ? [BoxShadow(
-              color: (isLast ? const Color(0xFF40C9A2) : const Color(0xFF2176FF)).withValues(alpha: 0.38),
+              color: (isLast ? const Color(0xFF40C9A2) : const Color(0xFFD98B5A)).withValues(alpha: 0.38),
               blurRadius: 16, offset: const Offset(0, 6),
             )] : [],
           ),

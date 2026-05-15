@@ -1,4 +1,6 @@
+import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:http/http.dart' as http;
 import '../config/app_config.dart';
 
@@ -21,6 +23,30 @@ class ApiService {
     'Content-Type': 'application/json',
     'Authorization': 'Bearer $token',
   };
+
+  /// Retry [fn] up to [maxAttempts] times on transient connection errors
+  /// (SocketException, TimeoutException). API-level errors (ApiException) are
+  /// rethrown immediately without retrying.
+  static Future<T> _withRetry<T>(
+    Future<T> Function() fn, {
+    int maxAttempts = 3,
+    Duration delay = const Duration(milliseconds: 600),
+  }) async {
+    for (int attempt = 1; attempt <= maxAttempts; attempt++) {
+      try {
+        return await fn();
+      } on ApiException {
+        rethrow; // logic errors — don't retry
+      } on SocketException {
+        if (attempt == maxAttempts) rethrow;
+        await Future<void>.delayed(delay * attempt);
+      } on TimeoutException {
+        if (attempt == maxAttempts) rethrow;
+        await Future<void>.delayed(delay * attempt);
+      }
+    }
+    throw StateError('_withRetry exhausted — should not reach here');
+  }
 
   static dynamic _parse(http.Response res) {
     dynamic body;
@@ -371,14 +397,18 @@ class ApiService {
   /// Separate from Docker — must be running: python tools/location_server.py
   static Future<Map<String, dynamic>?> getLaptopLocation() async {
     try {
-      final res = await http
-          .get(Uri.parse('http://10.0.2.2:8001/location'))
-          .timeout(const Duration(seconds: 18));
-      if (res.statusCode == 200) {
-        return jsonDecode(res.body) as Map<String, dynamic>;
-      }
-    } catch (_) {}
-    return null;
+      return await _withRetry(() async {
+        final res = await http
+            .get(Uri.parse('http://10.0.2.2:8001/location'))
+            .timeout(const Duration(seconds: 18));
+        if (res.statusCode == 200) {
+          return jsonDecode(res.body) as Map<String, dynamic>;
+        }
+        return null;
+      });
+    } catch (_) {
+      return null;
+    }
   }
 
   /// GET /places/here  →  {found, name?, type?}
@@ -618,6 +648,37 @@ class ApiService {
     final data = _parse(res) as Map<String, dynamic>;
     return (data['items'] as List<dynamic>)
         .cast<Map<String, dynamic>>();
+  }
+
+  // ── Fuel Prices ───────────────────────────────────────────────────────────
+
+  /// GET /fuel/prices  →  FuelPricesResponse
+  /// Returns current petrol and diesel prices in LKR per litre (6-hour server cache).
+  static Future<Map<String, dynamic>> getFuelPrices() async {
+    final res = await http
+        .get(Uri.parse('$_base/fuel/prices'))
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
+  // ── Emergency ─────────────────────────────────────────────────────────────
+
+  /// GET /emergency/nearby  →  EmergencyNearbyResponse
+  /// Returns nearby hospitals, pharmacies, and police sorted by distance.
+  static Future<Map<String, dynamic>> getEmergencyNearby({
+    required double lat,
+    required double lng,
+    int radius = 5000,
+  }) async {
+    final uri = Uri.parse('$_base/emergency/nearby').replace(queryParameters: {
+      'lat': lat.toString(),
+      'lng': lng.toString(),
+      'radius': radius.toString(),
+    });
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 20));
+    return _parse(res) as Map<String, dynamic>;
   }
 
   // ── Health ────────────────────────────────────────────────────────────────

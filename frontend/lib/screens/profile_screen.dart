@@ -6,6 +6,7 @@ import '../services/locale_service.dart';
 import '../main.dart' show themeNotifier, saveThemePref;
 import 'landing_page.dart';
 import 'travel_preferences_screen.dart';
+import 'active_trip_screen.dart';
 
 class ProfileScreen extends StatefulWidget {
   const ProfileScreen({super.key});
@@ -22,6 +23,7 @@ class _ProfileScreenState extends State<ProfileScreen> {
   String _fullName = '';
   bool _isOAuthUser = false;
   int _savedTripCount = 0;
+  bool _hasActiveTrip = false;
 
   @override
   void initState() {
@@ -40,15 +42,18 @@ class _ProfileScreenState extends State<ProfileScreen> {
       final results = await Future.wait([
         ApiService.getMe(token),
         ApiService.getSavedItineraries(token: token),
+        ApiService.getActiveTrip(token: token),
       ]);
       final user = results[0] as Map<String, dynamic>;
       final saved = results[1] as List;
+      final activeTrip = results[2] as Map<String, dynamic>?;
       if (mounted) {
         setState(() {
           _email = user['email'] as String? ?? '';
           _fullName = user['full_name'] as String? ?? '';
           _isOAuthUser = (user['oauth_provider'] as String?) != null;
           _savedTripCount = saved.length;
+          _hasActiveTrip = activeTrip?['itinerary'] != null;
           _isLoading = false;
         });
       }
@@ -324,6 +329,8 @@ class _ProfileScreenState extends State<ProfileScreen> {
           _buildLanguagePicker(),
           const SizedBox(height: 12),
           _buildTravelPreferencesTile(),
+          const SizedBox(height: 8),
+          _buildOngoingTripTile(),
           const SizedBox(height: 24),
           _sectionLabel(loc.stats),
           const SizedBox(height: 10),
@@ -420,6 +427,67 @@ class _ProfileScreenState extends State<ProfileScreen> {
             ),
             const Icon(Icons.chevron_right,
                 color: Color(0xFF444444), size: 18),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _buildOngoingTripTile() {
+    return GestureDetector(
+      onTap: () => Navigator.push(
+        context,
+        MaterialPageRoute(builder: (_) => const ActiveTripScreen()),
+      ).then((_) => _load()),
+      child: Container(
+        margin: const EdgeInsets.only(bottom: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
+        decoration: BoxDecoration(
+          color: const Color(0xFF1C2340),
+          borderRadius: BorderRadius.circular(14),
+          border: Border.all(
+            color: _hasActiveTrip
+                ? const Color(0xFF40C9A2).withValues(alpha: 0.45)
+                : const Color(0xFF2176FF).withValues(alpha: 0.2),
+          ),
+        ),
+        child: Row(
+          children: [
+            Icon(
+              Icons.flight_takeoff_rounded,
+              color: _hasActiveTrip ? const Color(0xFF40C9A2) : const Color(0xFF33A1FD),
+              size: 18,
+            ),
+            const SizedBox(width: 14),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  const Text('Trip',
+                      style: TextStyle(color: Color(0xFF888888), fontSize: 11)),
+                  const SizedBox(height: 2),
+                  const Text('Ongoing Trip',
+                      style: TextStyle(
+                          color: Color(0xFFFDFFFC),
+                          fontSize: 14,
+                          fontWeight: FontWeight.w500)),
+                ],
+              ),
+            ),
+            if (_hasActiveTrip)
+              Container(
+                margin: const EdgeInsets.only(right: 8),
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF40C9A2).withValues(alpha: 0.18),
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: const Color(0xFF40C9A2).withValues(alpha: 0.55)),
+                ),
+                child: const Text('ACTIVE',
+                    style: TextStyle(
+                        color: Color(0xFF40C9A2), fontSize: 9, fontWeight: FontWeight.w800)),
+              ),
+            const Icon(Icons.chevron_right, color: Color(0xFF444444), size: 18),
           ],
         ),
       ),

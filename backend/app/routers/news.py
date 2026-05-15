@@ -10,10 +10,11 @@ on every home-screen load.
 Source: https://www.sltda.gov.lk/en/tourism-news
 HTML structure (verified May 2026):
   <div class="row no-gutters">
-    <h1 class="head-topic text-capitalize">TITLE</h1>
+    <h1 class="tourist-news-topic">TITLE</h1>   <!-- was "head-topic" before 2026 -->
     <h5 class="news-date">DATE</h5>
-    <div class="news-img"><img class="w-100" src="IMAGE" /></div>
+    <div class="col-lg-8 col-md-12 news-img"><img class="w-100" src="IMAGE" /></div>
     <p class="page-para">SUMMARY</p>
+    <div class="news-read-btn"><a href="ARTICLE_URL">Read More</a></div>  <!-- optional -->
   </div>
 """
 from __future__ import annotations
@@ -101,7 +102,8 @@ async def _scrape_page(client: httpx.AsyncClient, url: str) -> list[dict]:
     items: list[dict] = []
 
     for card in soup.find_all("div", class_="row"):
-        title_tag = card.find("h1", class_="head-topic")
+        # Support both old class name (head-topic) and new name (tourist-news-topic)
+        title_tag = card.find("h1", class_="tourist-news-topic") or card.find("h1", class_="head-topic")
         if not title_tag:
             continue
         title = title_tag.get_text(strip=True)
@@ -118,12 +120,20 @@ async def _scrape_page(client: httpx.AsyncClient, url: str) -> list[dict]:
         img_tag = img_div.find("img") if img_div else card.find("img", class_="w-100")
         image = _abs(img_tag.get("src", "")) if img_tag else ""
 
+        # Use "Read More" link as source URL when available
+        read_more_div = card.find("div", class_="news-read-btn")
+        source = url
+        if read_more_div:
+            a_tag = read_more_div.find("a", href=True)
+            if a_tag and a_tag["href"] not in ("#", ""):
+                source = _abs(a_tag["href"])
+
         items.append({
             "title":      title,
             "date":       date,
             "summary":    summary,
             "image_url":  image,
-            "source_url": url,
+            "source_url": source,
         })
 
     return items

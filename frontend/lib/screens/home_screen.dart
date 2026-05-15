@@ -17,7 +17,9 @@ import 'rules_screen.dart';
 import 'saved_trips_screen.dart';
 import 'weather_screen.dart';
 import 'distance_calculator_screen.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'active_trip_screen.dart';
+import 'emergency_screen.dart';
 
 class HomeScreen extends StatefulWidget {
   const HomeScreen({super.key});
@@ -172,6 +174,12 @@ class _HomeScreenState extends State<HomeScreen> {
                     child: CircularProgressIndicator(color: Color(0xFF33A1FD)),
                   )
                 : _buildContent(),
+          ),
+          // SOS button — compact, tap to expand quick-action panel
+          const Positioned(
+            bottom: 28,
+            right: 20,
+            child: _SOSButton(),
           ),
         ],
       ),
@@ -918,7 +926,7 @@ class _HomeScreenState extends State<HomeScreen> {
                     [
                       if (start.isNotEmpty) start,
                       '$days days',
-                      if (budgetStr case final s?) s,
+                      ?budgetStr,
                     ].join(' · '),
                     style: const TextStyle(
                       color: Color(0xFFDDDDDD),
@@ -1507,6 +1515,268 @@ class _WeatherIcon extends StatelessWidget {
       height: 30,
       errorBuilder: (_, _, _) =>
           Icon(fallbackIcon, color: fallbackColor, size: 22),
+    );
+  }
+}
+
+// ── SOS Floating Button ───────────────────────────────────────────────────────
+//
+// Compact dark-red button that expands on tap to show a mini quick-action
+// panel: full Emergency screen, Police (119), Ambulance (110).
+// Designed to be accessible but visually secondary to the main travel UI.
+
+class _SOSButton extends StatefulWidget {
+  const _SOSButton();
+
+  @override
+  State<_SOSButton> createState() => _SOSButtonState();
+}
+
+class _SOSButtonState extends State<_SOSButton>
+    with SingleTickerProviderStateMixin {
+  bool _expanded = false;
+  late final AnimationController _ctrl;
+  late final Animation<double> _scale;
+  late final Animation<double> _fade;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 200),
+    );
+    _scale = CurvedAnimation(parent: _ctrl, curve: Curves.easeOutBack);
+    _fade  = CurvedAnimation(parent: _ctrl, curve: Curves.easeOut);
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _toggle() {
+    setState(() => _expanded = !_expanded);
+    _expanded ? _ctrl.forward() : _ctrl.reverse();
+  }
+
+  void _collapse() {
+    if (_expanded) _toggle();
+  }
+
+  Future<void> _callNumber(String number) async {
+    _collapse();
+    final uri = Uri.parse('tel:$number');
+    if (await canLaunchUrl(uri)) launchUrl(uri);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        // ── Expanded quick-action panel ──────────────────────────────────
+        FadeTransition(
+          opacity: _fade,
+          child: ScaleTransition(
+            scale: _scale,
+            alignment: Alignment.bottomRight,
+            child: _buildPanel(context),
+          ),
+        ),
+        const SizedBox(height: 10),
+        // ── Compact SOS trigger ──────────────────────────────────────────
+        GestureDetector(
+          onTap: _toggle,
+          child: AnimatedContainer(
+            duration: const Duration(milliseconds: 180),
+            width: 48,
+            height: 48,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: _expanded
+                    ? [const Color(0xFF5C1A1A), const Color(0xFF2E0A0A)]
+                    : [const Color(0xFF7B2020), const Color(0xFF3D0F0F)],
+              ),
+              border: Border.all(
+                color: const Color(0xFF9B2C2C).withValues(alpha: 0.40),
+                width: 1.0,
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF1A0000).withValues(alpha: 0.40),
+                  blurRadius: 12,
+                  offset: const Offset(0, 4),
+                ),
+              ],
+            ),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: [
+                Icon(
+                  _expanded
+                      ? Icons.close_rounded
+                      : Icons.health_and_safety_outlined,
+                  color: const Color(0xFFFFCDD2),
+                  size: 18,
+                ),
+                if (!_expanded)
+                  const Text(
+                    'SOS',
+                    style: TextStyle(
+                      color: Color(0xFFFFCDD2),
+                      fontSize: 7,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.7,
+                    ),
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ],
+    );
+  }
+
+  Widget _buildPanel(BuildContext context) {
+    return Container(
+      width: 210,
+      margin: const EdgeInsets.only(bottom: 0),
+      decoration: BoxDecoration(
+        color: const Color(0xFF130808).withValues(alpha: 0.96),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(
+          color: const Color(0xFF7B2020).withValues(alpha: 0.35),
+          width: 1.0,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.40),
+            blurRadius: 20,
+            offset: const Offset(0, 6),
+          ),
+        ],
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          // Header
+          Padding(
+            padding: const EdgeInsets.fromLTRB(14, 11, 14, 8),
+            child: Row(
+              children: [
+                Container(
+                  width: 20,
+                  height: 20,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    color: const Color(0xFF7B2020).withValues(alpha: 0.30),
+                  ),
+                  child: const Icon(
+                    Icons.health_and_safety_outlined,
+                    size: 12,
+                    color: Color(0xFFE57373),
+                  ),
+                ),
+                const SizedBox(width: 8),
+                const Text(
+                  'EMERGENCY HELP',
+                  style: TextStyle(
+                    color: Color(0xFFE57373),
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.8,
+                  ),
+                ),
+              ],
+            ),
+          ),
+          Container(height: 1, color: const Color(0xFF3D1212)),
+          // Full emergency screen
+          _panelItem(
+            icon: Icons.emergency_outlined,
+            label: 'Emergency Assistance',
+            sub: 'Nearby hospitals & services',
+            onTap: () {
+              _collapse();
+              Navigator.push(
+                context,
+                MaterialPageRoute(builder: (_) => const EmergencyScreen()),
+              );
+            },
+          ),
+          Container(height: 1, color: const Color(0xFF2A0F0F)),
+          // Police
+          _panelItem(
+            icon: Icons.local_police_outlined,
+            label: 'Call Police',
+            sub: '119',
+            onTap: () => _callNumber('119'),
+          ),
+          Container(height: 1, color: const Color(0xFF2A0F0F)),
+          // Ambulance
+          _panelItem(
+            icon: Icons.medical_services_outlined,
+            label: 'Call Ambulance',
+            sub: '110',
+            onTap: () => _callNumber('110'),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _panelItem({
+    required IconData icon,
+    required String label,
+    required String sub,
+    required VoidCallback onTap,
+  }) {
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(4),
+      child: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+        child: Row(
+          children: [
+            Icon(icon, size: 16, color: const Color(0xFFE57373)),
+            const SizedBox(width: 10),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: const TextStyle(
+                      color: Color(0xFFF5F5F5),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w600,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      color: Color(0xFF8899AA),
+                      fontSize: 10,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(
+              Icons.chevron_right_rounded,
+              size: 14,
+              color: Color(0xFF556677),
+            ),
+          ],
+        ),
+      ),
     );
   }
 }

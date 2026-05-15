@@ -598,20 +598,59 @@ class _ChatScreenState extends State<ChatScreen>
     );
   }
 
+  Widget _buildBotAvatar() {
+    return Container(
+      width: 30,
+      height: 30,
+      decoration: BoxDecoration(
+        shape: BoxShape.circle,
+        gradient: const LinearGradient(
+          colors: [Color(0xFF2176FF), Color(0xFF33A1FD)],
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+        ),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF2176FF).withValues(alpha: 0.30),
+            blurRadius: 6,
+          ),
+        ],
+      ),
+      child: const Icon(Icons.auto_awesome, color: Colors.white, size: 14),
+    );
+  }
+
   Widget _buildMessageItem(_Message msg) {
     final isUser = msg.role == _Role.user;
     return Padding(
       padding: EdgeInsets.only(
         top: 6,
         bottom: msg.itinerary != null ? 2 : 6,
-        left: isUser ? 48 : 0,
-        right: isUser ? 0 : 48,
       ),
       child: Column(
-        crossAxisAlignment:
-            isUser ? CrossAxisAlignment.end : CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          _buildBubble(msg.text, isUser),
+          // Bubble row — constrained to 75% so chat bubbles don't sprawl
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              if (!isUser) ...[
+                _buildBotAvatar(),
+                const SizedBox(width: 8),
+              ],
+              if (isUser) const Spacer(),
+              Flexible(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(
+                    maxWidth: MediaQuery.of(context).size.width * 0.75,
+                  ),
+                  child: _buildBubble(msg.text, isUser),
+                ),
+              ),
+              if (!isUser) const SizedBox(width: 40),
+            ],
+          ),
+          // Itinerary card — full column width, outside the 75% constraint
           if (msg.itinerary != null) ...[
             const SizedBox(height: 8),
             ItineraryCard(
@@ -627,7 +666,7 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildBubble(String text, bool isUser) {
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+      padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
       decoration: BoxDecoration(
         gradient: isUser
             ? const LinearGradient(
@@ -638,24 +677,34 @@ class _ChatScreenState extends State<ChatScreen>
             : null,
         color: isUser ? null : const Color(0xFF1A2035),
         borderRadius: BorderRadius.only(
-          topLeft: const Radius.circular(18),
-          topRight: const Radius.circular(18),
-          bottomLeft: Radius.circular(isUser ? 18 : 4),
-          bottomRight: Radius.circular(isUser ? 4 : 18),
+          topLeft: const Radius.circular(20),
+          topRight: const Radius.circular(20),
+          bottomLeft: Radius.circular(isUser ? 20 : 4),
+          bottomRight: Radius.circular(isUser ? 4 : 20),
         ),
         border: isUser
-            ? null
+            ? Border.all(color: Colors.white.withValues(alpha: 0.15))
             : Border.all(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.25),
+                color: const Color(0xFF2176FF).withValues(alpha: 0.28),
                 width: 1,
               ),
+        boxShadow: [
+          BoxShadow(
+            color: isUser
+                ? const Color(0xFF2176FF).withValues(alpha: 0.25)
+                : Colors.black.withValues(alpha: 0.15),
+            blurRadius: 8,
+            offset: const Offset(0, 2),
+          ),
+        ],
       ),
       child: Text(
         text,
         style: TextStyle(
-          color: isUser ? Colors.white : const Color(0xFFE6E6E6),
-          fontSize: 13,
-          height: 1.5,
+          color: isUser ? Colors.white : const Color(0xFFE8E8E8),
+          fontSize: 13.5,
+          height: 1.55,
+          letterSpacing: 0.1,
         ),
       ),
     );
@@ -663,25 +712,51 @@ class _ChatScreenState extends State<ChatScreen>
 
   Widget _buildTypingIndicator() {
     return Padding(
-      padding: const EdgeInsets.only(top: 6, bottom: 6, right: 48),
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-        decoration: BoxDecoration(
-          color: const Color(0xFF1A2035),
-          borderRadius: const BorderRadius.only(
-            topLeft: Radius.circular(18),
-            topRight: Radius.circular(18),
-            bottomRight: Radius.circular(18),
-            bottomLeft: Radius.circular(4),
+      padding: const EdgeInsets.only(top: 6, bottom: 6),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          _buildBotAvatar(),
+          const SizedBox(width: 8),
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
+            decoration: BoxDecoration(
+              color: const Color(0xFF1A2035),
+              borderRadius: const BorderRadius.only(
+                topLeft: Radius.circular(20),
+                topRight: Radius.circular(20),
+                bottomRight: Radius.circular(20),
+                bottomLeft: Radius.circular(4),
+              ),
+              border: Border.all(
+                color: const Color(0xFF2176FF).withValues(alpha: 0.28),
+              ),
+              boxShadow: [
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.15),
+                  blurRadius: 8,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                ...List.generate(3, (i) => _buildDot(i)),
+                const SizedBox(width: 10),
+                const Text(
+                  'AI is thinking…',
+                  style: TextStyle(
+                    color: Color(0xFF666688),
+                    fontSize: 11,
+                    fontStyle: FontStyle.italic,
+                    letterSpacing: 0.2,
+                  ),
+                ),
+              ],
+            ),
           ),
-          border: Border.all(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.25),
-          ),
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: List.generate(3, (i) => _buildDot(i)),
-        ),
+        ],
       ),
     );
   }
@@ -778,40 +853,64 @@ class _ChatScreenState extends State<ChatScreen>
   Widget _buildSuggestionChips() {
     final chips = _suggestions;
     if (chips.isEmpty || _isLoading) return const SizedBox.shrink();
-    return SizedBox(
-      height: 38,
-      child: ListView.builder(
-        scrollDirection: Axis.horizontal,
-        padding: const EdgeInsets.fromLTRB(14, 0, 14, 6),
-        itemCount: chips.length,
-        itemBuilder: (_, i) {
-          return GestureDetector(
-            onTap: () {
-              _inputController.text = chips[i];
-              _sendMessage();
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(14, 6, 14, 4),
+          child: Row(
+            children: [
+              const Icon(Icons.lightbulb_outline, color: Color(0xFF555577), size: 12),
+              const SizedBox(width: 4),
+              const Text(
+                'Quick replies',
+                style: TextStyle(color: Color(0xFF555577), fontSize: 10, fontWeight: FontWeight.w500),
+              ),
+            ],
+          ),
+        ),
+        SizedBox(
+          height: 36,
+          child: ListView.builder(
+            scrollDirection: Axis.horizontal,
+            padding: const EdgeInsets.fromLTRB(14, 0, 14, 4),
+            itemCount: chips.length,
+            itemBuilder: (_, i) {
+              return GestureDetector(
+                onTap: () {
+                  _inputController.text = chips[i];
+                  _sendMessage();
+                },
+                child: Container(
+                  margin: const EdgeInsets.only(right: 8),
+                  padding: const EdgeInsets.symmetric(horizontal: 13, vertical: 6),
+                  decoration: BoxDecoration(
+                    color: const Color(0xFF2176FF).withValues(alpha: 0.10),
+                    borderRadius: BorderRadius.circular(20),
+                    border: Border.all(
+                      color: const Color(0xFF2176FF).withValues(alpha: 0.40),
+                    ),
+                    boxShadow: [
+                      BoxShadow(
+                        color: const Color(0xFF2176FF).withValues(alpha: 0.08),
+                        blurRadius: 4,
+                      ),
+                    ],
+                  ),
+                  child: Text(
+                    chips[i],
+                    style: const TextStyle(
+                      color: Color(0xFF66B5FF),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ),
+              );
             },
-            child: Container(
-              margin: const EdgeInsets.only(right: 8),
-              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 5),
-              decoration: BoxDecoration(
-                color: const Color(0xFF2176FF).withValues(alpha: 0.10),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(
-                  color: const Color(0xFF2176FF).withValues(alpha: 0.35),
-                ),
-              ),
-              child: Text(
-                chips[i],
-                style: const TextStyle(
-                  color: Color(0xFF33A1FD),
-                  fontSize: 12,
-                  fontWeight: FontWeight.w500,
-                ),
-              ),
-            ),
-          );
-        },
-      ),
+          ),
+        ),
+      ],
     );
   }
 
@@ -869,14 +968,22 @@ class _ChatScreenState extends State<ChatScreen>
     return Container(
       padding: const EdgeInsets.fromLTRB(14, 10, 14, 24),
       decoration: BoxDecoration(
-        color: const Color(0xFF141115),
+        color: const Color(0xFF0E1320),
         border: Border(
           top: BorderSide(
-            color: const Color(0xFF2176FF).withValues(alpha: 0.2),
+            color: const Color(0xFF2176FF).withValues(alpha: 0.18),
           ),
         ),
+        boxShadow: [
+          BoxShadow(
+            color: Colors.black.withValues(alpha: 0.3),
+            blurRadius: 12,
+            offset: const Offset(0, -3),
+          ),
+        ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
         children: [
           _buildLocationButton(),
           const SizedBox(width: 8),
