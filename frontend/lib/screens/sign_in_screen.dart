@@ -100,19 +100,31 @@ class _SignInScreenState extends State<SignInScreen> {
           // Raw background image — no overlay
           Image.asset('assets/images/signin-bg.png', fit: BoxFit.cover),
           SafeArea(
-            child: Column(
-              children: [
-                const Spacer(flex: 2),
-                _buildTitle(),
-                const SizedBox(height: 16),
-                Padding(
-                  padding: const EdgeInsets.symmetric(horizontal: 22),
-                  child: _buildCard(),
-                ),
-                const Spacer(flex: 3),
-                _buildBackButton(),
-                const SizedBox(height: 28),
-              ],
+            child: LayoutBuilder(
+              builder: (context, constraints) {
+                return SingleChildScrollView(
+                  physics: const ClampingScrollPhysics(),
+                  child: ConstrainedBox(
+                    constraints: BoxConstraints(minHeight: constraints.maxHeight),
+                    child: IntrinsicHeight(
+                      child: Column(
+                        children: [
+                          const Spacer(flex: 2),
+                          _buildTitle(),
+                          const SizedBox(height: 16),
+                          Padding(
+                            padding: const EdgeInsets.symmetric(horizontal: 22),
+                            child: _buildCard(),
+                          ),
+                          const Spacer(flex: 3),
+                          _buildBackButton(),
+                          const SizedBox(height: 28),
+                        ],
+                      ),
+                    ),
+                  ),
+                );
+              },
             ),
           ),
         ],

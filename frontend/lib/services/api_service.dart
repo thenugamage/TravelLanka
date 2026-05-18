@@ -589,6 +589,22 @@ class ApiService {
     return _parse(res) as Map<String, dynamic>;
   }
 
+  // ── Bus Schedules ─────────────────────────────────────────────────────────
+
+  /// GET /bus-schedules  →  { count, schedules, reversed_available }
+  static Future<Map<String, dynamic>> getBusSchedules({
+    required String fromCity,
+    required String toCity,
+  }) async {
+    final uri = Uri.parse('$_base/bus-schedules').replace(
+      queryParameters: {'from_city': fromCity, 'to_city': toCity},
+    );
+    final res = await http
+        .get(uri, headers: _jsonHeaders())
+        .timeout(const Duration(seconds: 15));
+    return _parse(res) as Map<String, dynamic>;
+  }
+
   // ── User Preferences ─────────────────────────────────────────────────────
 
   /// GET /auth/me/preferences  →  UserPreferences

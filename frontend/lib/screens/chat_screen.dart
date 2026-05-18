@@ -1000,9 +1000,10 @@ class _ChatScreenState extends State<ChatScreen>
       onTap: _isInjectingLocation ? null : _injectLocation,
       child: AnimatedContainer(
         duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+        width: 48,
+        height: 48,
         decoration: BoxDecoration(
-          borderRadius: BorderRadius.circular(20),
+          shape: BoxShape.circle,
           color: _isInjectingLocation
               ? const Color(0xFF40C9A2).withValues(alpha: 0.08)
               : const Color(0xFF1A2035),
@@ -1012,28 +1013,16 @@ class _ChatScreenState extends State<ChatScreen>
                 : const Color(0xFF2176FF).withValues(alpha: 0.25),
           ),
         ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            _isInjectingLocation
-                ? const SizedBox(
-                    width: 14,
-                    height: 14,
-                    child: CircularProgressIndicator(
-                        color: Color(0xFF40C9A2), strokeWidth: 2),
-                  )
-                : const Icon(Icons.my_location,
-                    color: Color(0xFF40C9A2), size: 14),
-            const SizedBox(width: 5),
-            Text(
-              _isInjectingLocation ? 'Getting…' : 'My Location',
-              style: const TextStyle(
-                color: Color(0xFF40C9A2),
-                fontSize: 11,
-                fontWeight: FontWeight.w600,
-              ),
-            ),
-          ],
+        child: Center(
+          child: _isInjectingLocation
+              ? const SizedBox(
+                  width: 18,
+                  height: 18,
+                  child: CircularProgressIndicator(
+                      color: Color(0xFF40C9A2), strokeWidth: 2),
+                )
+              : const Icon(Icons.location_on,
+                  color: Color(0xFF40C9A2), size: 22),
         ),
       ),
     );

@@ -142,17 +142,33 @@ def _transport_cost_by_mode(mode: str, dist_km: float) -> float:
 
 # ── Destination lookup ────────────────────────────────────────────────────────
 
+# Maps UI region names (lowercase) to the primary DB destination city
+_REGION_ALIASES: Dict[str, str] = {
+    "hill country":        "Kandy",
+    "cultural triangle":   "Sigiriya",
+    "south coast":         "Galle",
+    "east coast":          "Trincomalee",
+    "north sri lanka":     "Jaffna",
+    "west coast":          "Colombo",
+    "wildlife zones":      "Yala",
+    "highlands & peaks":   "Adams Peak",
+    "highlands and peaks": "Adams Peak",
+}
+
+
 def _get_mvp_destination(
     db: Session, name: str, allowed_ids: Set[int]
 ) -> Optional[Destination]:
     """Finds a destination by name (exact ilike match, then fuzzy fallback)."""
-    d = db.query(Destination).filter(Destination.name.ilike(f"%{name}%")).first()
+    resolved = _REGION_ALIASES.get(name.lower().strip(), name)
+
+    d = db.query(Destination).filter(Destination.name.ilike(f"%{resolved}%")).first()
     if d:
         return d if d.id in allowed_ids else None
 
     all_dests = db.query(Destination).all()
     matches = difflib.get_close_matches(
-        name, [dest.name for dest in all_dests], n=1, cutoff=0.65
+        resolved, [dest.name for dest in all_dests], n=1, cutoff=0.65
     )
     if matches:
         for dest in all_dests:
@@ -214,7 +230,8 @@ def _select_hotel(
 ) -> Optional[HotelItem]:
     # Try StayEasy cache first (pre-fetched, no extra HTTP call)
     if dest_name and stayeasy_cache is not None:
-        candidates = stayeasy_cache.get(dest_name.lower(), [])
+        candidates = [c for c in stayeasy_cache.get(dest_name.lower(), [])
+                      if not _is_bad_hotel(c.name or "")]
         live = pick_best(candidates, accommodation_type)
         if live:
             return HotelItem(
@@ -228,7 +245,8 @@ def _select_hotel(
             )
 
     # Fallback: local DB
-    candidates_db = db.query(Hotel).filter(Hotel.destination_id == dest_id).all()
+    candidates_db = [h for h in db.query(Hotel).filter(Hotel.destination_id == dest_id).all()
+                     if not _is_bad_hotel(h.name or "")]
     if not candidates_db:
         return None
     t = (accommodation_type or "").lower()
@@ -251,21 +269,35 @@ def _select_hotel(
 
 
 # Name substrings that indicate a business, not a visitable attraction.
-# Used as a safety net for rows already in the DB that pre-date the type blacklist.
 _ATTRACTION_NAME_BLOCKLIST = {
-    "travel agency", "travel agent", "tours & travels", "tour operator",
+    "travel agency", "travel agent", "tours & travels", "travels & tours",
+    "tour operator", "tours and travels", "leisure travels",
     "real estate", "insurance", "bank", "atm",
     "supermarket", "grocery", "pharmacy", "hospital", "clinic", "dispensary",
     "car rental", "car hire", "vehicle rental",
     "police station", "post office", "government office",
     "funeral", "mortuary",
     "laundry", "dry clean",
+    "philatelic", "lottery", "visa service", "money exchange",
+    "taxi", "cab service", "ticketing office",
+    "casino", "nightclub",
+}
+
+# Name substrings that indicate a non-accommodation business listed as a hotel.
+_HOTEL_NAME_BLOCKLIST = {
+    "taxi", "cab service", "travel agency", "tours & travels", "travels & tours",
+    "tour operator", "vehicle rental", "car rental", "car hire",
 }
 
 
 def _is_bad_attraction(name: str) -> bool:
     n = name.lower()
     return any(kw in n for kw in _ATTRACTION_NAME_BLOCKLIST)
+
+
+def _is_bad_hotel(name: str) -> bool:
+    n = name.lower()
+    return any(kw in n for kw in _HOTEL_NAME_BLOCKLIST)
 
 
 def _select_attractions(

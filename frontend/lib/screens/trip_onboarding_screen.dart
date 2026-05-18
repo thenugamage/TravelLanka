@@ -12,6 +12,7 @@ const int _sGroupSize      = 2;   // skipped for solo
 const int _sDuration       = 3;
 const int _sBudget         = 4;
 const int _sStartLocation  = 5;
+const int _sTripMode       = 16;  // destination-based vs journey-based
 const int _sDestination    = 6;
 const int _sReturnToStart  = 7;
 const int _sEndLocation    = 8;   // skipped if _returnToStart
@@ -124,6 +125,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
   int    _days              = 5;
   double _budgetLkr         = 0;
   String _startLocation     = '';          // no silent pre-selection
+  String _tripMode          = '';          // 'destination' or 'journey'
   final Set<String> _destinationRegions = {};
   bool   _returnToStart     = true;
   String _endLocation       = '';
@@ -192,7 +194,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
   List<int> get _visibleSteps {
     final s = <int>[_sTravelerType, _sGroupType];
     if (_groupType != 'solo') s.add(_sGroupSize);
-    s.addAll([_sDuration, _sBudget, _sStartLocation, _sDestination, _sReturnToStart]);
+    s.addAll([_sDuration, _sBudget, _sStartLocation, _sTripMode, _sDestination, _sReturnToStart]);
     if (!_returnToStart) s.add(_sEndLocation);
     s.addAll([_sInterests, _sTravelStyle, _sAccommodation, _sTransport]);
     if (_transportPrefs.contains('Vehicle')) s.add(_sVehicleDetails);
@@ -224,6 +226,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sTravelerType:   return _travelerType.isNotEmpty;
       case _sGroupType:      return _groupType.isNotEmpty;
       case _sStartLocation:  return _startLocation.isNotEmpty;
+      case _sTripMode:       return _tripMode.isNotEmpty;
       case _sDestination:    return _destinationRegions.isNotEmpty;
       case _sEndLocation:    return _endLocation.isNotEmpty;
       case _sInterests:      return _interests.isNotEmpty;
@@ -241,6 +244,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sTravelerType:   return 'Please select your traveler type.';
       case _sGroupType:      return 'Please select who you\'re travelling with.';
       case _sStartLocation:  return 'Please select your starting city.';
+      case _sTripMode:       return 'Please select how you would like to start your trip.';
       case _sDestination:    return 'Select at least one destination region.';
       case _sEndLocation:    return 'Please select where your trip will end.';
       case _sInterests:      return 'Select at least one interest.';
@@ -373,7 +377,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
         'interests':             _interests.toList(),
         'food_preferences':      _foodPrefs.toList(),
         'transport_preferences': _apiTransportPrefs,
-        'already_at_start':      _returnToStart,
+        'already_at_start':      _tripMode == 'destination',
         'return_to_start':       _returnToStart,
       });
 
@@ -477,6 +481,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sDuration:       return "How long is your dream trip?";
       case _sBudget:         return "$rem more steps until your personalized itinerary";
       case _sStartLocation:  return "Where does your journey begin?";
+      case _sTripMode:       return "How you start shapes the whole experience...";
       case _sDestination:    return "Where are you dreaming of exploring?";
       case _sReturnToStart:  return "Planning your journey's end";
       case _sEndLocation:    return "Where will your adventure conclude?";
@@ -499,6 +504,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sDuration:       return "How many days?";
       case _sBudget:         return "What's your total budget?";
       case _sStartLocation:  return "Where are you starting from?";
+      case _sTripMode:       return "How would you like to start your trip?";
       case _sDestination:    return "Where do you want to explore?";
       case _sReturnToStart:  return "Return to your starting point?";
       case _sEndLocation:    return "Where will the trip end?";
@@ -678,6 +684,7 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       case _sDuration:       return _stepDuration();
       case _sBudget:         return _stepBudget();
       case _sStartLocation:  return _stepStartLocation();
+      case _sTripMode:       return _stepTripMode();
       case _sDestination:    return _stepDestination();
       case _sReturnToStart:  return _stepReturnToStart();
       case _sEndLocation:    return _stepEndLocation();
@@ -1264,6 +1271,33 @@ class _TripOnboardingScreenState extends State<TripOnboardingScreen>
       }
     }
   }
+
+  // ═══════════════════════════════════════════════════════════════════════════
+  // STEP 5b — Trip Mode
+  // ═══════════════════════════════════════════════════════════════════════════
+
+  Widget _stepTripMode() => Column(children: [
+    _largeTile(
+      emoji: '📍',
+      title: 'Start exploring $_startLocation immediately',
+      subtitle: 'Day 1 begins in $_startLocation — no travel planning to get there',
+      selected: _tripMode == 'destination',
+      accentColor: const Color(0xFF40C9A2),
+      bgGradient: const [Color(0xFF0C2A1A), Color(0xFF061510)],
+      onTap: () => setState(() => _tripMode = 'destination'),
+    ),
+    const SizedBox(height: 14),
+    _largeTile(
+      emoji: '🚌',
+      title: 'Plan the journey from $_startLocation',
+      subtitle: 'Include stops, hotels, and activities along the route to the destination',
+      selected: _tripMode == 'journey',
+      accentColor: const Color(0xFF2176FF),
+      bgGradient: const [Color(0xFF1A2A5E), Color(0xFF0D1433)],
+      onTap: () => setState(() => _tripMode = 'journey'),
+    ),
+    const SizedBox(height: 24),
+  ]);
 
   // ═══════════════════════════════════════════════════════════════════════════
   // STEP 6 — Destination Regions

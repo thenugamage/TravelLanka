@@ -240,6 +240,14 @@ class _ItineraryCardState extends State<ItineraryCard> {
                 currentMode: returnLeg['transport_type'] as String?,
               ),
             ),
+            if ((returnLeg['transport_type'] as String? ?? '').toLowerCase().contains('bus'))
+              Padding(
+                padding: const EdgeInsets.fromLTRB(14, 4, 14, 0),
+                child: _BusSchedulePanel(
+                  fromCity: returnLeg['from_place'] as String? ?? '',
+                  toCity: returnLeg['to_place'] as String? ?? '',
+                ),
+              ),
           ],
           if (breakdown != null) _buildCostBreakdown(breakdown),
           if (rentalOptions.isNotEmpty) _buildRentalOptions(rentalOptions),
@@ -589,6 +597,11 @@ class _ItineraryCardState extends State<ItineraryCard> {
               toPlace: incomingLeg['to_place'] as String? ?? '',
               currentMode: incomingLeg['transport_type'] as String?,
             ),
+            if ((incomingLeg['transport_type'] as String? ?? '').toLowerCase().contains('bus'))
+              _BusSchedulePanel(
+                fromCity: incomingLeg['from_place'] as String? ?? '',
+                toCity: incomingLeg['to_place'] as String? ?? '',
+              ),
             const SizedBox(height: 10),
           ],
           // Step-by-step guidance card
@@ -1682,4 +1695,187 @@ class _ItineraryCardState extends State<ItineraryCard> {
         RegExp(r'(\d{1,3})(?=(\d{3})+(?!\d))'),
         (m) => '${m[1]},',
       );
+}
+
+// ── Bus Schedule Panel ────────────────────────────────────────────────────────
+
+class _BusSchedulePanel extends StatefulWidget {
+  final String fromCity;
+  final String toCity;
+  const _BusSchedulePanel({required this.fromCity, required this.toCity});
+
+  @override
+  State<_BusSchedulePanel> createState() => _BusSchedulePanelState();
+}
+
+class _BusSchedulePanelState extends State<_BusSchedulePanel> {
+  bool _expanded = false;
+  bool _loading = false;
+  List<dynamic>? _schedules;
+  bool _fetchFailed = false;
+
+  Future<void> _fetch() async {
+    if (_schedules != null || _loading) return;
+    setState(() => _loading = true);
+    try {
+      final data = await ApiService.getBusSchedules(
+        fromCity: widget.fromCity,
+        toCity: widget.toCity,
+      );
+      if (mounted) setState(() => _schedules = data['schedules'] as List? ?? []);
+    } catch (_) {
+      if (mounted) setState(() => _fetchFailed = true);
+    } finally {
+      if (mounted) setState(() => _loading = false);
+    }
+  }
+
+  static const _classOrder = ['Expressway', 'Luxury', 'Semi Luxury', 'Normal'];
+  static const _classColors = <String, Color>{
+    'Expressway': Color(0xFF40C9A2),
+    'Luxury':     Color(0xFF2176FF),
+    'Semi Luxury': Color(0xFF9B59B6),
+    'Normal':     Color(0xFFFFB347),
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(top: 6),
+      decoration: BoxDecoration(
+        color: const Color(0xFFFFB347).withValues(alpha: 0.05),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: const Color(0xFFFFB347).withValues(alpha: 0.22)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          GestureDetector(
+            onTap: () {
+              setState(() => _expanded = !_expanded);
+              if (_expanded) _fetch();
+            },
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+              child: Row(
+                children: [
+                  const Icon(Icons.directions_bus_outlined, color: Color(0xFFFFB347), size: 14),
+                  const SizedBox(width: 8),
+                  const Text(
+                    'Bus Departures',
+                    style: TextStyle(
+                      color: Color(0xFFFFB347),
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  const Spacer(),
+                  Icon(
+                    _expanded ? Icons.keyboard_arrow_up : Icons.keyboard_arrow_down,
+                    color: const Color(0xFFFFB347),
+                    size: 16,
+                  ),
+                ],
+              ),
+            ),
+          ),
+          if (_expanded) ...[
+            const Divider(color: Color(0x22FFB347), height: 1),
+            if (_loading)
+              const Padding(
+                padding: EdgeInsets.all(14),
+                child: Center(
+                  child: SizedBox(
+                    width: 16, height: 16,
+                    child: CircularProgressIndicator(strokeWidth: 2, color: Color(0xFFFFB347)),
+                  ),
+                ),
+              )
+            else if (_fetchFailed || (_schedules != null && _schedules!.isEmpty))
+              const Padding(
+                padding: EdgeInsets.fromLTRB(12, 10, 12, 12),
+                child: Text(
+                  'No direct bus schedules found for this route.',
+                  style: TextStyle(color: Color(0xFF6B7A99), fontSize: 11),
+                ),
+              )
+            else if (_schedules != null)
+              ..._buildGroupedRows(),
+          ],
+        ],
+      ),
+    );
+  }
+
+  List<Widget> _buildGroupedRows() {
+    final grouped = <String, List<dynamic>>{};
+    for (final s in _schedules!) {
+      final cls = (s['service_class'] as String?) ?? 'Normal';
+      grouped.putIfAbsent(cls, () => []).add(s);
+    }
+
+    final widgets = <Widget>[];
+    for (final cls in _classOrder) {
+      final rows = grouped[cls];
+      if (rows == null) continue;
+      final color = _classColors[cls] ?? const Color(0xFFFFB347);
+
+      widgets.add(Padding(
+        padding: const EdgeInsets.fromLTRB(12, 10, 12, 4),
+        child: Text(
+          '$cls  •  ${rows.length} bus${rows.length == 1 ? '' : 'es'}',
+          style: TextStyle(color: color, fontSize: 10, fontWeight: FontWeight.w700),
+        ),
+      ));
+
+      for (final s in rows.take(5)) {
+        final dep = s['departure_time'] as String? ?? '';
+        final arr = s['arrival_time'] as String?;
+        final operator = s['operator'] as String?;
+        widgets.add(Padding(
+          padding: const EdgeInsets.fromLTRB(12, 3, 12, 3),
+          child: Row(
+            children: [
+              SizedBox(
+                width: 46,
+                child: Text(
+                  dep,
+                  style: const TextStyle(
+                    color: Color(0xFFE6E6E6),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+              if (arr != null) ...[
+                const Icon(Icons.arrow_forward, color: Color(0xFF444455), size: 11),
+                const SizedBox(width: 4),
+                Text(arr, style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 11)),
+              ],
+              const Spacer(),
+              if (operator != null && operator.isNotEmpty)
+                Text(
+                  operator,
+                  style: const TextStyle(color: Color(0xFF555566), fontSize: 10),
+                  overflow: TextOverflow.ellipsis,
+                ),
+            ],
+          ),
+        ));
+      }
+
+      if (rows.length > 5) {
+        widgets.add(Padding(
+          padding: const EdgeInsets.fromLTRB(12, 2, 12, 4),
+          child: Text(
+            '+${rows.length - 5} more departures',
+            style: const TextStyle(color: Color(0xFF6B7A99), fontSize: 10),
+          ),
+        ));
+      }
+    }
+
+    widgets.add(const SizedBox(height: 8));
+    return widgets;
+  }
 }

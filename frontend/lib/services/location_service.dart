@@ -92,8 +92,6 @@ class LocationService extends ChangeNotifier {
     ('Matara', 5.9549, 80.5550),
   ];
 
-  static const _nearThresholdKm = 25.0;
-
   // ── Persistence keys ──────────────────────────────────────────────────────
   static const _kLat = 'loc_lat';
   static const _kLng = 'loc_lng';
@@ -142,9 +140,9 @@ class LocationService extends ChangeNotifier {
   Future<LocationState> getCurrentLocation() async {
     _setState(_state.copyWith(status: LocationStatus.requesting, error: null));
 
-    // In debug builds the app runs on an Android emulator on the developer's
-    // laptop. Ask the backend (same machine) for the real WiFi-based location.
-    // Do NOT fall through to device GPS — the emulator GPS is always wrong.
+    // In debug builds on an Android emulator, ask the backend (same machine)
+    // for the real WiFi-based location. If the backend is unreachable (e.g.
+    // running on a real device via `flutter run`), fall through to device GPS.
     if (kDebugMode) {
       final data = await ApiService.getLaptopLocation();
       if (data != null) {
@@ -162,14 +160,7 @@ class LocationService extends ChangeNotifier {
         );
         return _applyPosition(pos);
       }
-      // Backend returned null (503 / unreachable). Tell the developer clearly
-      // instead of silently returning the emulator's fake default location.
-      return _setError(
-        'Could not get real location from backend.\n'
-        'Enable Windows Location Services:\n'
-        'Settings → Privacy & Security → Location → On',
-        LocationStatus.error,
-      );
+      // Backend unreachable — likely running on a real device, fall through to GPS.
     }
 
     // 1. Check if location services are enabled
@@ -291,7 +282,7 @@ class LocationService extends ChangeNotifier {
         nearest = name;
       }
     }
-    return minDist <= _nearThresholdKm ? nearest : null;
+    return nearest;
   }
 
   static double _haversineKm(

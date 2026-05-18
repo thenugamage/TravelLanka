@@ -20,6 +20,7 @@ from app.routers.poi import router as poi_router
 from app.routers.news import router as news_router
 from app.routers.fuel_prices import router as fuel_prices_router
 from app.routers.emergency import router as emergency_router
+from app.routers.bus_schedules import router as bus_schedules_router
 
 # Import models for table registration
 from app.models.destination import Destination  # noqa: F401
@@ -33,9 +34,10 @@ from app.models.climate_monthly import ClimateMonthly  # noqa: F401
 from app.models.place import Place  # noqa: F401
 from app.models.active_trip_session import ActiveTripSession  # noqa: F401
 from app.models.active_dayout_session import ActiveDayOutSession  # noqa: F401
-
+from app.models.bus_schedule import BusSchedule  # noqa: F401
 
 from app.seed.seed_data import seed_destinations, seed_transport, seed_hotels, seed_events, seed_climate
+from app.seed.seed_bus_schedules import seed_bus_schedules
 
 logger = logging.getLogger(__name__)
 
@@ -63,6 +65,7 @@ app.include_router(poi_router)
 app.include_router(news_router)
 app.include_router(fuel_prices_router)
 app.include_router(emergency_router)
+app.include_router(bus_schedules_router)
 
 
 def _run_enrichment() -> None:
@@ -99,11 +102,12 @@ def _run_seed(name: str, fn, *args):
 def startup():
     Base.metadata.create_all(bind=engine)
 
-    _run_seed("destinations", seed_destinations)
-    _run_seed("transport",    seed_transport)
-    _run_seed("hotels",       seed_hotels)
-    _run_seed("events",       seed_events)
-    _run_seed("climate",      seed_climate)
+    _run_seed("destinations",  seed_destinations)
+    _run_seed("transport",     seed_transport)
+    _run_seed("hotels",        seed_hotels)
+    _run_seed("events",        seed_events)
+    _run_seed("climate",       seed_climate)
+    _run_seed("bus_schedules", seed_bus_schedules)
 
     # Populate photo_url / google_place_id for any rows added since last run.
     # Runs in a daemon thread so the server is immediately available on startup.
